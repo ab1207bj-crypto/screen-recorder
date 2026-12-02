@@ -1,0 +1,11 @@
+<resources>
+    <style name="Theme.ScreenRecorder" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/ard_gold</item>
+        <item name="colorOnPrimary">@color/ard_black</item>
+        <item name="colorSecondary">@color/ard_gold_light</item>
+        <item name="android:colorBackground">@color/ard_black</item>
+        <item name="android:windowBackground">@drawable/bg_ard</item>
+        <item name="android:statusBarColor">@color/ard_black</item>
+        <item name="android:navigationBarColor">@color/ard_black</item>
+    </style>
+</resources>

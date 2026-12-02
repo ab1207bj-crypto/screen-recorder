@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Dasar: gradasi vertikal coklat gelap ke hitam -->
+    <item>
+        <shape>
+            <gradient
+                android:angle="270"
+                android:startColor="@color/ard_brown"
+                android:centerColor="@color/ard_black"
+                android:endColor="#050302" />
+        </shape>
+    </item>
+    <!-- Cahaya emas lembut di belakang logo -->
+    <item>
+        <shape>
+            <gradient
+                android:type="radial"
+                android:centerX="0.5"
+                android:centerY="0.32"
+                android:gradientRadius="420dp"
+                android:startColor="#33E0A93B"
+                android:centerColor="#0FE0A93B"
+                android:endColor="#00000000" />
+        </shape>
+    </item>
+    <!-- Pola wajik tipis, senada dengan bentuk logo -->
+    <item>
+        <bitmap
+            android:src="@drawable/pattern_diamond"
+            android:tileMode="repeat" />
+    </item>
+</layer-list>
