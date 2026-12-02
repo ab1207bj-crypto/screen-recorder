@@ -1,0 +1,31 @@
+name: Build APK
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Siapkan JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Siapkan Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build APK debug
+        run: ./gradlew assembleDebug
+
+      - name: Unggah APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ARD-Recorder-debug
+          path: app/build/outputs/apk/debug/*.apk
