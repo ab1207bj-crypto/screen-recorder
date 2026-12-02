@@ -10,6 +10,8 @@
 ## ✨ Fitur
 - Rekam layar HP dalam format MP4 (H.264, 30 fps)
 - Rekam suara mikrofon (bisa dinyalakan atau dimatikan)
+- **Tombol rekam melayang** di atas aplikasi lain: ketuk untuk mulai atau berhenti, geser untuk memindahkan, tekan lama untuk menyembunyikan
+- Bisa merekam **seluruh layar** atau **satu aplikasi** saja (Android 14+)
 - Notifikasi dengan tombol **Berhenti**, jadi rekaman bisa dihentikan dari mana saja
 - Video otomatis tersimpan di Galeri (`Movies/ScreenRecorder`)
 - **Bagikan video** ke WhatsApp, Telegram, Drive, dan aplikasi lain
@@ -38,8 +40,10 @@ Unduh hasilnya dari tab **Actions**, buka build terbaru, lalu bagian **Artifacts
 ## 🗂️ Struktur
 ```
 app/src/main/java/id/abipraya/ardrecorder/
-├── MainActivity.kt          # UI, izin, tombol rekam & bagikan
-└── ScreenRecordService.kt   # Foreground service: MediaProjection + MediaRecorder
+├── MainActivity.kt            # UI, izin, tombol rekam & bagikan
+├── ScreenRecordService.kt     # Foreground service: MediaProjection + MediaRecorder
+├── FloatingButtonService.kt   # Tombol rekam/berhenti melayang (overlay)
+└── ProjectionActivity.kt      # Activity transparan untuk dialog izin rekam
 ```
 
 ## 🔐 Izin yang digunakan
@@ -49,6 +53,8 @@ app/src/main/java/id/abipraya/ardrecorder/
 | `POST_NOTIFICATIONS` | Menampilkan notifikasi saat merekam (Android 13+) |
 | `FOREGROUND_SERVICE_MEDIA_PROJECTION` | Merekam layar di latar belakang |
 | `FOREGROUND_SERVICE_MICROPHONE` | Merekam suara di latar belakang |
+| `SYSTEM_ALERT_WINDOW` | Menampilkan tombol melayang di atas aplikasi lain |
+| `FOREGROUND_SERVICE_SPECIAL_USE` | Menjaga tombol melayang tetap aktif |
 
 ---
 © Abipraya Rekacipta Digital

@@ -83,10 +83,29 @@
                 app:trackTint="@color/ard_gold_dark"
                 xmlns:app="http://schemas.android.com/apk/res-auto" />
 
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/switchFloating"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="Tombol rekam melayang"
+                android:textColor="@color/ard_cream"
+                android:textSize="15sp"
+                app:thumbTint="@color/ard_cream"
+                app:trackTint="@color/ard_gold_dark"
+                xmlns:app="http://schemas.android.com/apk/res-auto" />
+
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
+                android:text="Tombol bulat di atas aplikasi lain. Ketuk: rekam/berhenti, geser: pindah, tekan lama: sembunyikan."
+                android:textColor="@color/ard_cream_dim"
+                android:textSize="12sp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
                 android:text="Video disimpan di Movies/ScreenRecorder"
                 android:textColor="@color/ard_cream_dim"
                 android:textSize="13sp" />

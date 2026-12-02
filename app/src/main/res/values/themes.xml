@@ -8,4 +8,15 @@
         <item name="android:statusBarColor">@color/ard_black</item>
         <item name="android:navigationBarColor">@color/ard_black</item>
     </style>
+
+    <!-- Activity transparan untuk dialog izin dari tombol melayang -->
+    <style name="Theme.ScreenRecorder.Transparent" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
 </resources>
