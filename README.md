@@ -8,12 +8,13 @@
 ---
 
 ## ✨ Fitur
-- Rekam layar HP dalam format MP4 (H.264, 30 fps)
+- Rekam layar HP dalam resolusi 2K (sisi panjang 2560 px, otomatis turun ke 1920/1280 bila encoder tidak mendukung), MP4 H.264, 30 fps, 16 Mbps
 - Rekam suara mikrofon (bisa dinyalakan atau dimatikan)
 - **Tombol rekam melayang** di atas aplikasi lain: ketuk untuk mulai atau berhenti, geser untuk memindahkan, tekan lama untuk menyembunyikan
-- Bisa merekam **seluruh layar** atau **satu aplikasi** saja (Android 14+)
+- Mode **seluruh layar** (bawaan, semua aplikasi terekam) atau **satu aplikasi** (Android 14+, daftar aplikasi ditentukan sistem)
 - Notifikasi dengan tombol **Berhenti**, jadi rekaman bisa dihentikan dari mana saja
-- Video otomatis tersimpan di Galeri (`Movies/ScreenRecorder`)
+- **Simpan otomatis ke Google Drive** (folder `ARD Recorder`), dengan pilihan hanya lewat Wi-Fi, percobaan ulang otomatis, dan opsi hapus salinan di HP setelah unggahan sukses
+- Pilih lokasi simpan: **memori internal** atau **kartu SD** (jika terpasang). Video tersimpan di `Movies/ScreenRecorder` dan muncul di Galeri
 - **Bagikan video** ke WhatsApp, Telegram, Drive, dan aplikasi lain
   - Ketuk: bagikan rekaman terakhir
   - Tekan lama: pilih video lain dari galeri
@@ -37,12 +38,34 @@ Cara lain: buka folder proyek di Android Studio, lalu klik **Run ▶**.
 Setiap kali ada push ke branch `main`, GitHub otomatis mem-build APK debug.
 Unduh hasilnya dari tab **Actions**, buka build terbaru, lalu bagian **Artifacts** (`ARD-Recorder-debug`).
 
+## ☁️ Mengaktifkan Google Drive (sekali saja)
+Unggah ke Drive butuh OAuth Client milik kamu sendiri di Google Cloud:
+
+1. Buka [Google Cloud Console](https://console.cloud.google.com/), buat project baru.
+2. **APIs & Services > Library**, aktifkan **Google Drive API**.
+3. **OAuth consent screen**: pilih *External*, isi nama aplikasi dan email. Tambahkan scope `.../auth/drive.file`.
+   Klik **Publish app** supaya login tidak kedaluwarsa tiap 7 hari. Scope `drive.file` tidak perlu verifikasi Google.
+   (Kalau tetap berstatus *Testing*, tambahkan akun Google kamu di **Test users**.)
+4. **Credentials > Create credentials > OAuth client ID**, tipe **Android**:
+   - Package name: `id.abipraya.ardrecorder`
+   - SHA-1: `78:B9:9C:DC:B4:BB:13:5F:B8:9E:14:8C:06:D0:64:94:CF:D4:10:03`
+     (dari `app/debug.keystore` di repo ini; sama untuk Android Studio dan GitHub Actions)
+5. Pasang APK, nyalakan **Simpan otomatis ke Google Drive**, lalu pilih akun Google.
+
+Aplikasi hanya meminta scope `drive.file`: hanya bisa melihat dan mengubah file yang dibuatnya sendiri, tidak bisa membaca isi Drive lainnya.
+
+> `app/debug.keystore` adalah kunci *debug* standar (sandi `android`) dan memang sengaja ikut di repo.
+> Untuk rilis ke Google Play, buat kunci rilis sendiri, simpan di luar repo, dan daftarkan SHA-1-nya sebagai OAuth client baru.
+
 ## 🗂️ Struktur
 ```
 app/src/main/java/id/abipraya/ardrecorder/
 ├── MainActivity.kt            # UI, izin, tombol rekam & bagikan
 ├── ScreenRecordService.kt     # Foreground service: MediaProjection + MediaRecorder
 ├── FloatingButtonService.kt   # Tombol rekam/berhenti melayang (overlay)
+├── StorageHelper.kt           # Daftar & pemilihan memori internal / kartu SD
+├── DriveUploader.kt           # Unggah ke Google Drive (REST, resumable)
+├── DriveUploadWorker.kt       # WorkManager: unggah di latar belakang + retry
 └── ProjectionActivity.kt      # Activity transparan untuk dialog izin rekam
 ```
 
@@ -53,6 +76,7 @@ app/src/main/java/id/abipraya/ardrecorder/
 | `POST_NOTIFICATIONS` | Menampilkan notifikasi saat merekam (Android 13+) |
 | `FOREGROUND_SERVICE_MEDIA_PROJECTION` | Merekam layar di latar belakang |
 | `FOREGROUND_SERVICE_MICROPHONE` | Merekam suara di latar belakang |
+| `INTERNET` | Mengunggah video ke Google Drive |
 | `SYSTEM_ALERT_WINDOW` | Menampilkan tombol melayang di atas aplikasi lain |
 | `FOREGROUND_SERVICE_SPECIAL_USE` | Menjaga tombol melayang tetap aktif |
 

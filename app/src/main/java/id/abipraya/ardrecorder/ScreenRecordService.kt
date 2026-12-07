@@ -13,8 +13,10 @@ import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
+import android.media.MediaCodecList
 import android.media.MediaRecorder
 import android.media.projection.MediaProjection
+import android.media.projection.MediaProjectionConfig
 import android.media.projection.MediaProjectionManager
 import android.net.Uri
 import android.os.Build
@@ -45,6 +47,10 @@ class ScreenRecordService : Service() {
         const val KEY_LAST_URI = "last_uri"
         const val KEY_LAST_NAME = "last_name"
         const val KEY_AUDIO = "audio_enabled"
+        const val KEY_FULLSCREEN = "full_screen_only"
+        const val KEY_DRIVE_AUTO = "drive_auto"
+        const val KEY_WIFI_ONLY = "drive_wifi_only"
+        const val KEY_DELETE_AFTER = "drive_delete_after"
         private const val CHANNEL_ID = "screen_record"
         private const val NOTIF_ID = 1
         private const val TAG = "ScreenRecordService"
@@ -83,6 +89,22 @@ class ScreenRecordService : Service() {
                     "Gagal mulai merekam. Coba aktifkan tombol melayang lalu rekam dari sana.",
                     Toast.LENGTH_LONG
                 ).show()
+            }
+        }
+
+        /**
+         * Intent dialog izin rekam layar.
+         * Android 14+: jika "seluruh layar" dipilih, opsi "satu aplikasi" disembunyikan
+         * sehingga SEMUA aplikasi bisa direkam (tidak bergantung daftar app dari sistem).
+         */
+        fun captureIntent(context: Context): Intent {
+            val mpm = context.getSystemService(MediaProjectionManager::class.java)
+            val fullScreen = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getBoolean(KEY_FULLSCREEN, true)
+            return if (Build.VERSION.SDK_INT >= 34 && fullScreen) {
+                mpm.createScreenCaptureIntent(MediaProjectionConfig.createConfigForDefaultDisplay())
+            } else {
+                mpm.createScreenCaptureIntent()
             }
         }
 
@@ -167,16 +189,23 @@ class ScreenRecordService : Service() {
             projection = mpm.getMediaProjection(resultCode, data)
                 ?: throw IllegalStateException("MediaProjection null")
 
-            // Ukuran video = ukuran layar (genap, maks 1920 sisi panjang)
+            // Resolusi 2K: sisi panjang 2560 px (mis. HP 1080x2400 -> 1152x2560).
+            // Jika encoder HP tidak mendukung, otomatis turun ke 1920 lalu 1280.
             val metrics = resources.displayMetrics
-            var w = metrics.widthPixels
-            var h = metrics.heightPixels
-            val maxSide = 1920
-            if (maxOf(w, h) > maxSide) {
-                val scale = maxSide.toFloat() / maxOf(w, h)
-                w = (w * scale).toInt(); h = (h * scale).toInt()
+            val srcW = metrics.widthPixels
+            val srcH = metrics.heightPixels
+            var w = srcW
+            var h = srcH
+            var density = metrics.densityDpi
+            for (target in intArrayOf(2560, 1920, 1280)) {
+                val scale = target.toFloat() / maxOf(srcW, srcH)
+                w = (srcW * scale).toInt().let { it - it % 2 }
+                h = (srcH * scale).toInt().let { it - it % 2 }
+                density = (metrics.densityDpi * scale).toInt().coerceAtLeast(120)
+                if (encoderSupports(w, h)) break
             }
-            w -= w % 2; h -= h % 2
+            val bitrate = if (maxOf(w, h) >= 2560) 16_000_000 else 8_000_000
+            Log.i(TAG, "Resolusi rekam ${w}x$h, bitrate $bitrate")
 
             // File di galeri: Movies/ScreenRecorder
             val name = "Rekaman_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date()) + ".mp4"
@@ -187,8 +216,21 @@ class ScreenRecordService : Service() {
                 put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/ScreenRecorder")
                 put(MediaStore.Video.Media.IS_PENDING, 1)
             }
-            videoUri = contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
-                ?: throw IllegalStateException("Gagal membuat file video")
+            val volume = StorageHelper.resolve(this)
+            val saved = getSharedPreferences(PREFS, MODE_PRIVATE).getString(StorageHelper.KEY_VOLUME, StorageHelper.PRIMARY)
+            if (saved != volume) {
+                mainHandler.post {
+                    Toast.makeText(this, "Kartu SD tidak ditemukan, disimpan di memori internal", Toast.LENGTH_LONG).show()
+                }
+            }
+            videoUri = try {
+                contentResolver.insert(MediaStore.Video.Media.getContentUri(volume), values)
+            } catch (e: Exception) {
+                Log.w(TAG, "Gagal menyimpan di $volume, pakai memori internal", e)
+                null
+            } ?: contentResolver.insert(
+                MediaStore.Video.Media.getContentUri(StorageHelper.PRIMARY), values
+            ) ?: throw IllegalStateException("Gagal membuat file video")
             pfd = contentResolver.openFileDescriptor(videoUri!!, "w")
 
             recorder = (if (Build.VERSION.SDK_INT >= 31) MediaRecorder(this)
@@ -205,7 +247,7 @@ class ScreenRecordService : Service() {
                 }
                 setVideoSize(w, h)
                 setVideoFrameRate(30)
-                setVideoEncodingBitRate(6_000_000)
+                setVideoEncodingBitRate(bitrate)
                 prepare()
             }
 
@@ -215,7 +257,7 @@ class ScreenRecordService : Service() {
             }, mainHandler)
 
             virtualDisplay = projection!!.createVirtualDisplay(
-                "ARDRecorder", w, h, metrics.densityDpi,
+                "ARDRecorder", w, h, density,
                 DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
                 recorder!!.surface, null, null
             )
@@ -228,6 +270,19 @@ class ScreenRecordService : Service() {
                 Toast.makeText(this, "Gagal mulai merekam: ${e.message}", Toast.LENGTH_LONG).show()
             }
             stopRecording()
+        }
+    }
+
+    /** Cek apakah encoder H.264 perangkat mendukung ukuran video ini pada 30 fps. */
+    private fun encoderSupports(w: Int, h: Int): Boolean {
+        return try {
+            MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.any { info ->
+                info.isEncoder && info.supportedTypes.any { it.equals("video/avc", true) } &&
+                        info.getCapabilitiesForType("video/avc").videoCapabilities
+                            .areSizeAndRateSupported(w, h, 30.0)
+            }
+        } catch (e: Exception) {
+            false
         }
     }
 
@@ -259,8 +314,14 @@ class ScreenRecordService : Service() {
                     .putString(KEY_LAST_URI, uri.toString())
                     .putString(KEY_LAST_NAME, videoName)
                     .apply()
+                val driveOn = getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_DRIVE_AUTO, false)
+                if (driveOn && videoName != null) DriveUploadWorker.enqueue(applicationContext, uri, videoName!!)
                 mainHandler.post {
-                    Toast.makeText(this, "Video disimpan: $videoName", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(
+                        this,
+                        "Video disimpan: $videoName" + if (driveOn) "\nAkan diunggah ke Google Drive" else "",
+                        Toast.LENGTH_SHORT
+                    ).show()
                 }
             }
         }

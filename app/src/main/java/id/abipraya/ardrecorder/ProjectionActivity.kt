@@ -1,7 +1,6 @@
 package id.abipraya.ardrecorder
 
 import android.app.Activity
-import android.media.projection.MediaProjectionManager
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -27,8 +26,7 @@ class ProjectionActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) {
-            val mpm = getSystemService(MediaProjectionManager::class.java)
-            captureLauncher.launch(mpm.createScreenCaptureIntent())
+            captureLauncher.launch(ScreenRecordService.captureIntent(this))
         }
     }
 }

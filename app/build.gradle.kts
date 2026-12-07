@@ -15,6 +15,17 @@ android {
         versionName = "1.0"
     }
 
+    // Kunci debug tetap (ikut di repo) supaya SHA-1 selalu sama di Android Studio
+    // dan GitHub Actions. Dibutuhkan untuk login Google Drive (OAuth).
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
         release { isMinifyEnabled = false }
     }
@@ -31,4 +42,6 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("com.google.android.material:material:1.12.0")
     implementation("androidx.activity:activity-ktx:1.9.3")
+    implementation("androidx.work:work-runtime-ktx:2.9.1")
+    implementation("com.google.android.gms:play-services-auth:21.2.0")
 }

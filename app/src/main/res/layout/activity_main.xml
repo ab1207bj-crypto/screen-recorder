@@ -84,6 +84,26 @@
                 xmlns:app="http://schemas.android.com/apk/res-auto" />
 
             <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/switchFullScreen"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:checked="true"
+                android:text="Rekam seluruh layar (semua aplikasi)"
+                android:textColor="@color/ard_cream"
+                android:textSize="15sp"
+                app:thumbTint="@color/ard_cream"
+                app:trackTint="@color/ard_gold_dark"
+                xmlns:app="http://schemas.android.com/apk/res-auto" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Aktif: semua aplikasi bisa direkam. Nonaktif: pilih satu aplikasi (Android 14+), daftar ditentukan sistem."
+                android:textColor="@color/ard_cream_dim"
+                android:textSize="12sp" />
+
+            <com.google.android.material.materialswitch.MaterialSwitch
                 android:id="@+id/switchFloating"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -102,10 +122,68 @@
                 android:textColor="@color/ard_cream_dim"
                 android:textSize="12sp" />
 
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/switchDrive"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="Simpan otomatis ke Google Drive"
+                android:textColor="@color/ard_cream"
+                android:textSize="15sp"
+                app:thumbTint="@color/ard_cream"
+                app:trackTint="@color/ard_gold_dark"
+                xmlns:app="http://schemas.android.com/apk/res-auto" />
+
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/switchWifiOnly"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:checked="true"
+                android:text="Unggah hanya lewat Wi-Fi"
+                android:textColor="@color/ard_cream"
+                android:textSize="14sp"
+                app:thumbTint="@color/ard_cream"
+                app:trackTint="@color/ard_gold_dark"
+                xmlns:app="http://schemas.android.com/apk/res-auto" />
+
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/switchDeleteAfter"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Hapus dari HP setelah berhasil diunggah"
+                android:textColor="@color/ard_cream"
+                android:textSize="14sp"
+                app:thumbTint="@color/ard_cream"
+                app:trackTint="@color/ard_gold_dark"
+                xmlns:app="http://schemas.android.com/apk/res-auto" />
+
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:text="Setiap rekaman selesai, video diunggah ke folder \"ARD Recorder\" di Google Drive. Video 2K berukuran besar, jadi disarankan lewat Wi-Fi."
+                android:textColor="@color/ard_cream_dim"
+                android:textSize="12sp" />
+
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/btnStorage"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
                 android:layout_marginTop="12dp"
+                android:background="@drawable/btn_outline_gold"
+                android:drawableEnd="@android:drawable/arrow_down_float"
+                android:drawableTint="@color/ard_gold"
+                android:paddingHorizontal="20dp"
+                android:gravity="start|center_vertical"
+                android:text="Lokasi simpan: Memori internal"
+                android:textAllCaps="false"
+                android:textColor="@color/ard_gold"
+                android:textSize="14sp" />
+
+            <TextView
+                android:id="@+id/tvSavePath"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
                 android:text="Video disimpan di Movies/ScreenRecorder"
                 android:textColor="@color/ard_cream_dim"
                 android:textSize="13sp" />
