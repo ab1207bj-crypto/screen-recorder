@@ -51,9 +51,28 @@ class ScreenRecordService : Service() {
         const val KEY_DRIVE_AUTO = "drive_auto"
         const val KEY_WIFI_ONLY = "drive_wifi_only"
         const val KEY_DELETE_AFTER = "drive_delete_after"
+        const val KEY_ORIENTATION = "orientation"
+        const val KEY_QUALITY = "quality"
+        const val DEFAULT_QUALITY = "2k"
+        const val ORIENT_AUTO = "auto"
+        const val ORIENT_PORTRAIT = "portrait"
+        const val ORIENT_LANDSCAPE = "landscape"
         private const val CHANNEL_ID = "screen_record"
         private const val NOTIF_ID = 1
         private const val TAG = "ScreenRecordService"
+
+        /** Pilihan kualitas: panjang sisi terpanjang video (px) dan bitrate. */
+        data class Quality(val key: String, val longSide: Int, val bitrate: Int, val label: String)
+
+        val QUALITIES = listOf(
+            Quality("720", 1280, 5_000_000, "720p (HD)"),
+            Quality("1080", 1920, 8_000_000, "1080p (Full HD)"),
+            Quality("2k", 2560, 16_000_000, "2K (QHD)"),
+            Quality("4k", 3840, 35_000_000, "4K (Ultra HD)")
+        )
+
+        fun qualityOf(key: String?): Quality =
+            QUALITIES.firstOrNull { it.key == key } ?: QUALITIES.first { it.key == DEFAULT_QUALITY }
 
         private val mainHandler = Handler(Looper.getMainLooper())
         private val listeners = mutableSetOf<(Boolean) -> Unit>()
@@ -191,21 +210,49 @@ class ScreenRecordService : Service() {
 
             // Resolusi 2K: sisi panjang 2560 px (mis. HP 1080x2400 -> 1152x2560).
             // Jika encoder HP tidak mendukung, otomatis turun ke 1920 lalu 1280.
-            val metrics = resources.displayMetrics
-            val srcW = metrics.widthPixels
-            val srcH = metrics.heightPixels
+            // Ukuran layar asli saat ini (mengikuti rotasi HP)
+            @Suppress("DEPRECATION")
+            val metrics = android.util.DisplayMetrics().also {
+                getSystemService(DisplayManager::class.java)
+                    .getDisplay(android.view.Display.DEFAULT_DISPLAY).getRealMetrics(it)
+            }
+            val longSide = maxOf(metrics.widthPixels, metrics.heightPixels)
+            val shortSide = minOf(metrics.widthPixels, metrics.heightPixels)
+            // Orientasi video: otomatis (ikuti layar), portrait, atau landscape
+            val orientation = getSharedPreferences(PREFS, MODE_PRIVATE)
+                .getString(KEY_ORIENTATION, ORIENT_AUTO)
+            val srcW: Int
+            val srcH: Int
+            when (orientation) {
+                ORIENT_PORTRAIT -> { srcW = shortSide; srcH = longSide }
+                ORIENT_LANDSCAPE -> { srcW = longSide; srcH = shortSide }
+                else -> { srcW = metrics.widthPixels; srcH = metrics.heightPixels }
+            }
             var w = srcW
             var h = srcH
             var density = metrics.densityDpi
-            for (target in intArrayOf(2560, 1920, 1280)) {
-                val scale = target.toFloat() / maxOf(srcW, srcH)
+            // Kualitas pilihan pengguna; jika encoder HP tidak mendukung, turun otomatis ke yang lebih rendah
+            val chosen = qualityOf(getSharedPreferences(PREFS, MODE_PRIVATE).getString(KEY_QUALITY, DEFAULT_QUALITY))
+            val candidates = QUALITIES.filter { it.longSide <= chosen.longSide }.reversed()
+            var used = candidates.last()
+            for (q in candidates) {
+                val scale = q.longSide.toFloat() / maxOf(srcW, srcH)
                 w = (srcW * scale).toInt().let { it - it % 2 }
                 h = (srcH * scale).toInt().let { it - it % 2 }
                 density = (metrics.densityDpi * scale).toInt().coerceAtLeast(120)
+                used = q
                 if (encoderSupports(w, h)) break
             }
-            val bitrate = if (maxOf(w, h) >= 2560) 16_000_000 else 8_000_000
-            Log.i(TAG, "Resolusi rekam ${w}x$h, bitrate $bitrate")
+            if (used.key != chosen.key) {
+                mainHandler.post {
+                    Toast.makeText(
+                        this, "${chosen.label} tidak didukung HP ini, merekam di ${used.label}",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+            val bitrate = used.bitrate
+            Log.i(TAG, "Resolusi rekam ${w}x$h ($orientation), bitrate $bitrate")
 
             // File di galeri: Movies/ScreenRecorder
             val name = "Rekaman_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date()) + ".mp4"

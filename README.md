@@ -9,8 +9,10 @@
 ---
 
 ## ✨ Fitur
-- Rekam layar HP dalam resolusi 2K (sisi panjang 2560 px, otomatis turun ke 1920/1280 bila encoder tidak mendukung), MP4 H.264, 30 fps, 16 Mbps
+- Rekam layar HP dalam MP4 H.264, 30 fps
 - Rekam suara mikrofon (bisa dinyalakan atau dimatikan)
+- Pilihan kualitas: **720p, 1080p, 2K, 4K** (otomatis turun jika HP tidak mendukung)
+- Pilihan orientasi rekaman: **otomatis**, **portrait**, atau **landscape**
 - **Tombol rekam melayang** di atas aplikasi lain: ketuk untuk mulai atau berhenti, geser untuk memindahkan, tekan lama untuk menyembunyikan
 - Mode **seluruh layar** (bawaan, semua aplikasi terekam) atau **satu aplikasi** (Android 14+, daftar aplikasi ditentukan sistem)
 - Notifikasi dengan tombol **Berhenti**, jadi rekaman bisa dihentikan dari mana saja

@@ -108,6 +108,8 @@ class SettingsActivity : AppCompatActivity() {
         }
 
         binding.btnStorage.setOnClickListener { chooseStorage() }
+        binding.btnOrientation.setOnClickListener { chooseOrientation() }
+        binding.btnQuality.setOnClickListener { chooseQuality() }
 
         // Tombol melayang
         binding.switchFloating.setOnClickListener {
@@ -141,6 +143,53 @@ class SettingsActivity : AppCompatActivity() {
             else Toast.makeText(this, "Izin tampil di atas aplikasi lain belum diberikan", Toast.LENGTH_LONG).show()
         }
         updateUi()
+    }
+
+    // ---------- Kualitas rekaman ----------
+
+    private fun chooseQuality() {
+        val qs = ScreenRecordService.QUALITIES
+        val cur = ScreenRecordService.qualityOf(
+            prefs.getString(ScreenRecordService.KEY_QUALITY, ScreenRecordService.DEFAULT_QUALITY)
+        )
+        AlertDialog.Builder(this)
+            .setTitle("Kualitas rekaman")
+            .setSingleChoiceItems(qs.map { it.label }.toTypedArray(), qs.indexOf(cur).coerceAtLeast(0)) { dialog, which ->
+                prefs.edit().putString(ScreenRecordService.KEY_QUALITY, qs[which].key).apply()
+                updateUi()
+                dialog.dismiss()
+            }
+            .setNegativeButton("Batal", null)
+            .show()
+    }
+
+    // ---------- Orientasi rekaman ----------
+
+    private val orientations = listOf(
+        ScreenRecordService.ORIENT_AUTO to "Otomatis (ikuti layar HP)",
+        ScreenRecordService.ORIENT_PORTRAIT to "Portrait (tegak)",
+        ScreenRecordService.ORIENT_LANDSCAPE to "Landscape (mendatar)"
+    )
+
+    private fun orientationLabel(): String {
+        val cur = prefs.getString(ScreenRecordService.KEY_ORIENTATION, ScreenRecordService.ORIENT_AUTO)
+        return (orientations.firstOrNull { it.first == cur } ?: orientations[0]).second.substringBefore(" (")
+    }
+
+    private fun chooseOrientation() {
+        val cur = prefs.getString(ScreenRecordService.KEY_ORIENTATION, ScreenRecordService.ORIENT_AUTO)
+        AlertDialog.Builder(this)
+            .setTitle("Orientasi rekaman")
+            .setSingleChoiceItems(
+                orientations.map { it.second }.toTypedArray(),
+                orientations.indexOfFirst { it.first == cur }.coerceAtLeast(0)
+            ) { dialog, which ->
+                prefs.edit().putString(ScreenRecordService.KEY_ORIENTATION, orientations[which].first).apply()
+                updateUi()
+                dialog.dismiss()
+            }
+            .setNegativeButton("Batal", null)
+            .show()
     }
 
     // ---------- Lokasi penyimpanan ----------
@@ -245,6 +294,12 @@ class SettingsActivity : AppCompatActivity() {
     private fun updateUi() {
         val rec = ScreenRecordService.isRecording
         binding.switchAudio.isEnabled = !rec
+        binding.btnQuality.text = "Kualitas: " + ScreenRecordService.qualityOf(
+            prefs.getString(ScreenRecordService.KEY_QUALITY, ScreenRecordService.DEFAULT_QUALITY)
+        ).label
+        binding.btnQuality.isEnabled = !rec
+        binding.btnOrientation.text = "Orientasi rekaman: ${orientationLabel()}"
+        binding.btnOrientation.isEnabled = !rec
         binding.switchFullScreen.isEnabled = !rec && Build.VERSION.SDK_INT >= 34
         binding.switchFloating.isChecked = FloatingButtonService.isShowing
 

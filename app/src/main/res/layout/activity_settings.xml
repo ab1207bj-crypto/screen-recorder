@@ -59,6 +59,48 @@
                 android:textColor="@color/ard_gold"
                 android:textSize="12sp"
                 android:textStyle="bold" />
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/btnQuality"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/btn_outline_gold"
+                android:gravity="start|center_vertical"
+                android:paddingHorizontal="20dp"
+                android:text="Kualitas: 2K (QHD)"
+                android:textAllCaps="false"
+                android:textColor="@color/ard_gold"
+                android:textSize="14sp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="Makin tinggi kualitas, makin besar ukuran file. Jika HP tidak mendukung, otomatis turun ke kualitas di bawahnya."
+                android:textColor="@color/ard_cream_dim"
+                android:textSize="12sp" />
+
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/btnOrientation"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/btn_outline_gold"
+                android:gravity="start|center_vertical"
+                android:paddingHorizontal="20dp"
+                android:text="Orientasi rekaman: Otomatis"
+                android:textAllCaps="false"
+                android:textColor="@color/ard_gold"
+                android:textSize="14sp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="Landscape: putar HP ke samping sebelum mulai merekam agar video memenuhi layar."
+                android:textColor="@color/ard_cream_dim"
+                android:textSize="12sp" />
+
             <com.google.android.material.materialswitch.MaterialSwitch
                 android:id="@+id/switchAudio"
                 android:layout_width="match_parent"
