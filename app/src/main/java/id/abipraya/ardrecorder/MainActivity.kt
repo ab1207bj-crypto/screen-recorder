@@ -2,19 +2,18 @@ package id.abipraya.ardrecorder
 
 import android.Manifest
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.net.Uri
-import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.Bundle
-import android.provider.Settings
+import android.util.Size
+import android.view.View
 import android.widget.Toast
-import androidx.appcompat.app.AlertDialog
-import androidx.activity.result.IntentSenderRequest
-import com.google.android.gms.auth.api.identity.Identity
-import com.google.android.gms.common.api.ApiException
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import id.abipraya.ardrecorder.databinding.ActivityMainBinding
@@ -22,11 +21,10 @@ import id.abipraya.ardrecorder.databinding.ActivityMainBinding
 class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
-    private lateinit var projectionManager: MediaProjectionManager
     private val prefs by lazy { getSharedPreferences(ScreenRecordService.PREFS, MODE_PRIVATE) }
 
-    /** Menunggu user kembali dari pengaturan izin overlay. */
-    private var pendingOverlay = false
+    /** URI video yang thumbnail-nya sedang tampil (supaya tidak dimuat ulang terus). */
+    private var shownThumbUri: String? = null
 
     private val stateListener: (Boolean) -> Unit = { updateUi() }
 
@@ -47,29 +45,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-    // Izin notifikasi sebelum menampilkan tombol melayang
-    private val notifForOverlayLauncher =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) {
-            enableFloatingButton()
-        }
-
-    private val notifForDriveLauncher =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) { authorizeDrive() }
-
-    // Persetujuan akses Google Drive (muncul sekali)
-    private val driveAuthLauncher =
-        registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r ->
-            try {
-                Identity.getAuthorizationClient(this).getAuthorizationResultFromIntent(r.data)
-                setDrive(true)
-                Toast.makeText(this, "Google Drive tersambung", Toast.LENGTH_SHORT).show()
-            } catch (e: ApiException) {
-                setDrive(false)
-                Toast.makeText(this, "Izin Google Drive tidak diberikan", Toast.LENGTH_SHORT).show()
-            }
-        }
-
-    // Pilih video lain dari galeri untuk dibagikan
+    // Pilih video lain dari galeri untuk dibagikan (jika belum ada rekaman)
     private val pickVideoLauncher =
         registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
             if (uri != null) shareVideo(uri)
@@ -80,73 +56,15 @@ class MainActivity : AppCompatActivity() {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        projectionManager = getSystemService(MediaProjectionManager::class.java)
-
-        binding.switchAudio.isChecked = prefs.getBoolean(ScreenRecordService.KEY_AUDIO, true)
-        binding.switchAudio.setOnCheckedChangeListener { _, checked ->
-            prefs.edit().putBoolean(ScreenRecordService.KEY_AUDIO, checked).apply()
-            if (checked && !granted(Manifest.permission.RECORD_AUDIO)) {
-                permissionLauncherAudioOnly.launch(Manifest.permission.RECORD_AUDIO)
-            }
-        }
-
-        binding.switchFullScreen.isChecked = prefs.getBoolean(ScreenRecordService.KEY_FULLSCREEN, true)
-        binding.switchFullScreen.setOnCheckedChangeListener { _, checked ->
-            prefs.edit().putBoolean(ScreenRecordService.KEY_FULLSCREEN, checked).apply()
-        }
-        if (Build.VERSION.SDK_INT < 34) {
-            // Android 13 ke bawah selalu merekam seluruh layar
-            binding.switchFullScreen.isEnabled = false
-            binding.switchFullScreen.isChecked = true
-        }
-
-        // Google Drive
-        binding.switchDrive.isChecked = prefs.getBoolean(ScreenRecordService.KEY_DRIVE_AUTO, false)
-        binding.switchDrive.setOnClickListener {
-            if (binding.switchDrive.isChecked) enableDrive() else setDrive(false)
-        }
-        binding.switchWifiOnly.isChecked = prefs.getBoolean(ScreenRecordService.KEY_WIFI_ONLY, true)
-        binding.switchWifiOnly.setOnCheckedChangeListener { _, checked ->
-            prefs.edit().putBoolean(ScreenRecordService.KEY_WIFI_ONLY, checked).apply()
-        }
-
-        binding.switchDeleteAfter.isChecked = prefs.getBoolean(ScreenRecordService.KEY_DELETE_AFTER, false)
-        binding.switchDeleteAfter.setOnClickListener {
-            val want = binding.switchDeleteAfter.isChecked
-            if (!want) {
-                prefs.edit().putBoolean(ScreenRecordService.KEY_DELETE_AFTER, false).apply()
-            } else {
-                // Tindakan menghapus: minta konfirmasi dulu
-                binding.switchDeleteAfter.isChecked = false
-                AlertDialog.Builder(this)
-                    .setTitle("Hapus video dari HP?")
-                    .setMessage(
-                        "Setelah Google Drive memastikan unggahan berhasil, video di HP akan dihapus " +
-                                "dan hanya tersisa di Drive. Jika unggahan gagal, video tidak dihapus."
-                    )
-                    .setPositiveButton("Aktifkan") { _, _ ->
-                        prefs.edit().putBoolean(ScreenRecordService.KEY_DELETE_AFTER, true).apply()
-                        binding.switchDeleteAfter.isChecked = true
-                    }
-                    .setNegativeButton("Batal", null)
-                    .show()
-            }
-        }
-
-        binding.btnStorage.setOnClickListener { chooseStorage() }
-
         binding.btnRecord.setOnClickListener {
             if (ScreenRecordService.isRecording) ScreenRecordService.stop(this) else startFlow()
         }
 
-        // Tombol melayang
-        binding.switchFloating.setOnClickListener {
-            if (binding.switchFloating.isChecked) enableFloatingButton()
-            else stopService(Intent(this, FloatingButtonService::class.java))
-            binding.root.postDelayed({ updateUi() }, 300)
+        binding.btnSettings.setOnClickListener {
+            startActivity(Intent(this, SettingsActivity::class.java))
         }
 
-        // Ketuk: bagikan rekaman terakhir. Tekan lama: pilih video lain.
+        // Ketuk: bagikan rekaman terakhir. Tekan lama: pilih video lain dari galeri.
         binding.btnShare.setOnClickListener {
             val last = lastVideoUri()
             if (last != null) shareVideo(last) else pickVideoLauncher.launch("video/*")
@@ -154,12 +72,14 @@ class MainActivity : AppCompatActivity() {
         binding.btnShare.setOnLongClickListener {
             pickVideoLauncher.launch("video/*"); true
         }
-    }
 
-    private val permissionLauncherAudioOnly =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-            if (!ok) binding.switchAudio.isChecked = false
+        binding.btnExit.setOnClickListener { exitApp() }
+
+        // Ketuk thumbnail: putar video
+        binding.thumbCard.setOnClickListener {
+            lastVideoUri()?.let { playVideo(it) }
         }
+    }
 
     override fun onStart() {
         super.onStart()
@@ -173,19 +93,15 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (pendingOverlay) {
-            pendingOverlay = false
-            if (Settings.canDrawOverlays(this)) enableFloatingButton()
-            else Toast.makeText(this, "Izin tampil di atas aplikasi lain belum diberikan", Toast.LENGTH_LONG).show()
-        }
         updateUi()
     }
 
-    // ---------- Rekam dari dalam aplikasi ----------
+    // ---------- Rekam ----------
 
     private fun startFlow() {
+        val wantAudio = prefs.getBoolean(ScreenRecordService.KEY_AUDIO, true)
         val needed = mutableListOf<String>()
-        if (binding.switchAudio.isChecked && !granted(Manifest.permission.RECORD_AUDIO)) {
+        if (wantAudio && !granted(Manifest.permission.RECORD_AUDIO)) {
             needed += Manifest.permission.RECORD_AUDIO
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -201,100 +117,21 @@ class MainActivity : AppCompatActivity() {
         captureLauncher.launch(ScreenRecordService.captureIntent(this))
     }
 
-    // ---------- Lokasi penyimpanan ----------
+    // ---------- Keluar ----------
 
-    private fun chooseStorage() {
-        val vols = StorageHelper.volumes(this)
-        val current = vols.indexOfFirst { it.name == StorageHelper.resolve(this) }.coerceAtLeast(0)
-        if (vols.size == 1) {
-            Toast.makeText(this, "Kartu SD tidak terdeteksi. Pasang kartu SD lalu coba lagi.", Toast.LENGTH_LONG).show()
-        }
-        AlertDialog.Builder(this)
-            .setTitle("Simpan rekaman di")
-            .setSingleChoiceItems(vols.map { it.label }.toTypedArray(), current) { dialog, which ->
-                prefs.edit().putString(StorageHelper.KEY_VOLUME, vols[which].name).apply()
-                updateUi()
-                dialog.dismiss()
-            }
-            .setNegativeButton("Batal", null)
-            .show()
-    }
-
-    // ---------- Google Drive ----------
-
-    private fun setDrive(on: Boolean) {
-        prefs.edit().putBoolean(ScreenRecordService.KEY_DRIVE_AUTO, on).apply()
-        binding.switchDrive.isChecked = on
-        if (!on) {
-            // Tanpa unggah Drive, fitur hapus otomatis harus mati supaya video tidak hilang
-            prefs.edit().putBoolean(ScreenRecordService.KEY_DELETE_AFTER, false).apply()
-            binding.switchDeleteAfter.isChecked = false
-        }
-    }
-
-    private fun enableDrive() {
-        // Android 13+: izin notifikasi dulu supaya progres unggah terlihat
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            !granted(Manifest.permission.POST_NOTIFICATIONS)
-        ) {
-            notifForDriveLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-        } else {
-            authorizeDrive()
-        }
-    }
-
-    private fun authorizeDrive() {
-        Identity.getAuthorizationClient(this)
-            .authorize(DriveUploader.authRequest())
-            .addOnSuccessListener { res ->
-                val pi = res.pendingIntent
-                if (res.hasResolution() && pi != null) {
-                    driveAuthLauncher.launch(IntentSenderRequest.Builder(pi.intentSender).build())
-                } else {
-                    setDrive(true)
-                    Toast.makeText(this, "Google Drive tersambung", Toast.LENGTH_SHORT).show()
+    private fun exitApp() {
+        if (ScreenRecordService.isRecording) {
+            AlertDialog.Builder(this)
+                .setTitle("Sedang merekam")
+                .setMessage("Hentikan rekaman dan simpan videonya, lalu keluar?")
+                .setPositiveButton("Berhenti & keluar") { _, _ ->
+                    ScreenRecordService.stop(this)
+                    finishAffinity()
                 }
-            }
-            .addOnFailureListener { e ->
-                setDrive(false)
-                Toast.makeText(
-                    this,
-                    "Gagal menyambung Google Drive: ${e.message}\nPeriksa pengaturan OAuth (lihat README)",
-                    Toast.LENGTH_LONG
-                ).show()
-            }
-    }
-
-    // ---------- Tombol melayang ----------
-
-    private fun enableFloatingButton() {
-        // Android 13+: minta izin notifikasi dulu (untuk notifikasi service)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            !granted(Manifest.permission.POST_NOTIFICATIONS) &&
-            !prefs.getBoolean("notif_asked", false)
-        ) {
-            prefs.edit().putBoolean("notif_asked", true).apply()
-            notifForOverlayLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            return
-        }
-        if (!Settings.canDrawOverlays(this)) {
-            pendingOverlay = true
-            Toast.makeText(
-                this, "Aktifkan \"Tampilkan di atas aplikasi lain\" untuk ARD Recorder",
-                Toast.LENGTH_LONG
-            ).show()
-            startActivity(
-                Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
-            )
-            return
-        }
-        try {
-            ContextCompat.startForegroundService(this, Intent(this, FloatingButtonService::class.java))
-            Toast.makeText(this, "Tombol melayang aktif. Ketuk untuk rekam/berhenti.", Toast.LENGTH_SHORT).show()
-            // Kembali ke layar utama HP supaya bisa langsung dipakai
-            moveTaskToBack(true)
-        } catch (e: Exception) {
-            Toast.makeText(this, "Gagal menampilkan tombol melayang", Toast.LENGTH_SHORT).show()
+                .setNegativeButton("Batal", null)
+                .show()
+        } else {
+            finishAffinity()
         }
     }
 
@@ -302,45 +139,55 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateUi() {
         val rec = ScreenRecordService.isRecording
-        val gold = ContextCompat.getColor(this, R.color.ard_gold)
         val red = ContextCompat.getColor(this, R.color.ard_red)
         val black = ContextCompat.getColor(this, R.color.ard_black)
 
         binding.btnRecord.text = if (rec) "BERHENTI" else "MULAI REKAM"
         binding.btnRecord.setBackgroundResource(if (rec) R.drawable.btn_stop else R.drawable.btn_gold)
         binding.btnRecord.setTextColor(if (rec) red else black)
-        binding.tvStatus.text = if (rec) "Sedang merekam..." else "Siap merekam"
-        binding.dotStatus.background.mutate().setTint(if (rec) red else gold)
-        binding.switchAudio.isEnabled = !rec
-        binding.switchFullScreen.isEnabled = !rec && Build.VERSION.SDK_INT >= 34
-        binding.switchFloating.isChecked = FloatingButtonService.isShowing
-
-        val volLabel = StorageHelper.label(this, StorageHelper.resolve(this))
-        binding.btnStorage.text = "Lokasi simpan: $volLabel"
-        binding.btnStorage.isEnabled = !rec
-        binding.tvSavePath.text = "Video disimpan di $volLabel / Movies/ScreenRecorder"
-
+        binding.tvRecording.visibility = if (rec) View.VISIBLE else View.GONE
         binding.btnShare.isEnabled = !rec
-        val lastName = prefs.getString(ScreenRecordService.KEY_LAST_NAME, null)
-        binding.tvLastVideo.text = when {
-            lastVideoUri() != null -> "Terakhir: $lastName\nTekan lama untuk memilih video lain"
-            else -> "Belum ada rekaman. Ketuk untuk memilih dari galeri"
+        binding.btnShare.alpha = if (rec) 0.4f else 1f
+
+        refreshThumbnail()
+    }
+
+    /** Tampilkan thumbnail rekaman terakhir (atau teks kosong jika belum ada). */
+    private fun refreshThumbnail() {
+        val uri = lastVideoUri()
+        if (uri == null) {
+            shownThumbUri = null
+            binding.imgThumb.setImageDrawable(null)
+            binding.imgPlay.visibility = View.GONE
+            binding.tvEmpty.visibility = View.VISIBLE
+            binding.tvLastVideo.text = ""
+            return
         }
+        binding.tvEmpty.visibility = View.GONE
+        binding.tvLastVideo.text = prefs.getString(ScreenRecordService.KEY_LAST_NAME, "")
 
-        // Titik status berkedip saat merekam
-        binding.dotStatus.animate().cancel()
-        binding.dotStatus.alpha = 1f
-        if (rec) pulse()
+        val key = uri.toString()
+        if (key == shownThumbUri) {
+            binding.imgPlay.visibility = View.VISIBLE
+            return
+        }
+        shownThumbUri = key
+        Thread {
+            val bmp: Bitmap? = try {
+                contentResolver.loadThumbnail(uri, Size(1080, 1080), null)
+            } catch (e: Exception) {
+                null
+            }
+            runOnUiThread {
+                if (isDestroyed || shownThumbUri != key) return@runOnUiThread
+                if (bmp != null) binding.imgThumb.setImageBitmap(bmp)
+                else binding.imgThumb.setImageResource(android.R.color.transparent)
+                binding.imgPlay.visibility = View.VISIBLE
+            }
+        }.start()
     }
 
-    private fun pulse() {
-        if (!ScreenRecordService.isRecording) return
-        val target = if (binding.dotStatus.alpha > 0.5f) 0.2f else 1f
-        binding.dotStatus.animate().alpha(target).setDuration(600)
-            .withEndAction { pulse() }.start()
-    }
-
-    // ---------- Berbagi ----------
+    // ---------- Putar & bagikan ----------
 
     /** URI rekaman terakhir, atau null jika belum ada / sudah dihapus. */
     private fun lastVideoUri(): Uri? {
@@ -350,6 +197,18 @@ class MainActivity : AppCompatActivity() {
             contentResolver.openFileDescriptor(uri, "r")?.use { uri }
         } catch (e: Exception) {
             null // file sudah dihapus dari galeri
+        }
+    }
+
+    private fun playVideo(uri: Uri) {
+        val view = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, contentResolver.getType(uri) ?: "video/*")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        try {
+            startActivity(view)
+        } catch (e: ActivityNotFoundException) {
+            Toast.makeText(this, "Tidak ada aplikasi pemutar video", Toast.LENGTH_SHORT).show()
         }
     }
 

@@ -1,5 +1,6 @@
 <p align="center">
-  <img src="app/src/main/res/drawable-nodpi/logo_ard.png" width="320" alt="Abipraya Rekacipta Digital" />
+  <img src="app/src/main/res/drawable-nodpi/logo_mark.png" width="140" alt="Abipraya" /><br/>
+  <img src="app/src/main/res/drawable-nodpi/logo_abipraya.png" width="220" alt="ABIPRAYA" />
 </p>
 
 <h1 align="center">ARD Recorder</h1>
@@ -16,9 +17,10 @@
 - **Simpan otomatis ke Google Drive** (folder `ARD Recorder`), dengan pilihan hanya lewat Wi-Fi, percobaan ulang otomatis, dan opsi hapus salinan di HP setelah unggahan sukses
 - Pilih lokasi simpan: **memori internal** atau **kartu SD** (jika terpasang). Video tersimpan di `Movies/ScreenRecorder` dan muncul di Galeri
 - **Bagikan video** ke WhatsApp, Telegram, Drive, dan aplikasi lain
-  - Ketuk: bagikan rekaman terakhir
-  - Tekan lama: pilih video lain dari galeri
-- Tampilan bertema hitam dan emas sesuai identitas ARD
+  - Ketuk ikon Bagikan: bagikan rekaman terakhir
+  - Tekan lama ikon Bagikan: pilih video lain dari galeri
+- Halaman depan ringkas: thumbnail rekaman terakhir (ketuk untuk memutar), ikon Pengaturan, Bagikan, Keluar, dan tombol Mulai Rekam
+- Tampilan bertema hitam dan emas sesuai identitas Abipraya
 
 ## 🧰 Kebutuhan
 - Android Studio Ladybug (2024.2) atau lebih baru
@@ -60,7 +62,8 @@ Aplikasi hanya meminta scope `drive.file`: hanya bisa melihat dan mengubah file 
 ## 🗂️ Struktur
 ```
 app/src/main/java/id/abipraya/ardrecorder/
-├── MainActivity.kt            # UI, izin, tombol rekam & bagikan
+├── MainActivity.kt            # Halaman depan: thumbnail, Pengaturan/Bagikan/Keluar, Mulai Rekam
+├── SettingsActivity.kt        # Pengaturan: suara, mode layar, tombol melayang, penyimpanan, Drive
 ├── ScreenRecordService.kt     # Foreground service: MediaProjection + MediaRecorder
 ├── FloatingButtonService.kt   # Tombol rekam/berhenti melayang (overlay)
 ├── StorageHelper.kt           # Daftar & pemilihan memori internal / kartu SD
