@@ -35,11 +35,14 @@ object DriveUploader {
     }
 
     /** Unggah video. Mengembalikan ID file di Drive. */
-    fun upload(context: Context, token: String, uri: Uri, name: String, onProgress: (Int) -> Unit = {}): String {
+    fun upload(
+        context: Context, token: String, uri: Uri, name: String,
+        mime: String = "video/mp4", onProgress: (Int) -> Unit = {}
+    ): String {
         val folderId = ensureFolder(context, token)
         val size = context.contentResolver.openFileDescriptor(uri, "r")?.use { it.statSize }
-            ?: throw IOException("File video tidak ditemukan")
-        if (size <= 0) throw IOException("File video kosong")
+            ?: throw IOException("File tidak ditemukan")
+        if (size <= 0) throw IOException("File kosong")
 
         // 1) Mulai sesi unggah resumable
         val metadata = JSONObject()
@@ -49,7 +52,7 @@ object DriveUploader {
         val init = open("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable", token, "POST").apply {
             doOutput = true
             setRequestProperty("Content-Type", "application/json; charset=UTF-8")
-            setRequestProperty("X-Upload-Content-Type", "video/mp4")
+            setRequestProperty("X-Upload-Content-Type", mime)
             setRequestProperty("X-Upload-Content-Length", size.toString())
             outputStream.use { it.write(metadata.toByteArray()) }
         }
@@ -61,7 +64,7 @@ object DriveUploader {
         val put = open(location, token, "PUT").apply {
             doOutput = true
             setFixedLengthStreamingMode(size)
-            setRequestProperty("Content-Type", "video/mp4")
+            setRequestProperty("Content-Type", mime)
         }
         context.contentResolver.openInputStream(uri)!!.use { input ->
             put.outputStream.use { out ->

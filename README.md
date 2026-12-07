@@ -11,6 +11,7 @@
 ## ✨ Fitur
 - Rekam layar HP dalam MP4 H.264, 30 fps
 - Rekam suara mikrofon (bisa dinyalakan atau dimatikan)
+- **Perekam audio** (suara mikrofon, format M4A/AAC): jeda/lanjut, indikator level suara, tetap merekam saat layar mati, bisa diputar, dibagikan, dan ikut diunggah ke Google Drive
 - Pilihan kualitas: **720p, 1080p, 2K, 4K** (otomatis turun jika HP tidak mendukung)
 - Pilihan orientasi rekaman: **otomatis**, **portrait**, atau **landscape**
 - **Tombol rekam melayang** di atas aplikasi lain: ketuk untuk mulai atau berhenti, geser untuk memindahkan, tekan lama untuk menyembunyikan
@@ -65,6 +66,8 @@ Aplikasi hanya meminta scope `drive.file`: hanya bisa melihat dan mengubah file 
 ```
 app/src/main/java/id/abipraya/ardrecorder/
 ├── MainActivity.kt            # Halaman depan: thumbnail, Pengaturan/Bagikan/Keluar, Mulai Rekam
+├── AudioRecorderActivity.kt   # Halaman perekam audio
+├── AudioRecordService.kt      # Foreground service perekam audio (MediaRecorder, M4A)
 ├── SettingsActivity.kt        # Pengaturan: suara, mode layar, tombol melayang, penyimpanan, Drive
 ├── ScreenRecordService.kt     # Foreground service: MediaProjection + MediaRecorder
 ├── FloatingButtonService.kt   # Tombol rekam/berhenti melayang (overlay)
@@ -77,7 +80,7 @@ app/src/main/java/id/abipraya/ardrecorder/
 ## 🔐 Izin yang digunakan
 | Izin | Kegunaan |
 |---|---|
-| `RECORD_AUDIO` | Merekam suara mikrofon |
+| `RECORD_AUDIO` | Merekam suara mikrofon (rekaman layar dan perekam audio) |
 | `POST_NOTIFICATIONS` | Menampilkan notifikasi saat merekam (Android 13+) |
 | `FOREGROUND_SERVICE_MEDIA_PROJECTION` | Merekam layar di latar belakang |
 | `FOREGROUND_SERVICE_MICROPHONE` | Merekam suara di latar belakang |

@@ -60,6 +60,10 @@ class MainActivity : AppCompatActivity() {
             if (ScreenRecordService.isRecording) ScreenRecordService.stop(this) else startFlow()
         }
 
+        binding.btnAudio.setOnClickListener {
+            startActivity(Intent(this, AudioRecorderActivity::class.java))
+        }
+
         binding.btnSettings.setOnClickListener {
             startActivity(Intent(this, SettingsActivity::class.java))
         }
@@ -99,6 +103,10 @@ class MainActivity : AppCompatActivity() {
     // ---------- Rekam ----------
 
     private fun startFlow() {
+        if (AudioRecordService.isRecording) {
+            Toast.makeText(this, "Sedang merekam audio. Hentikan dulu sebelum merekam layar.", Toast.LENGTH_LONG).show()
+            return
+        }
         val wantAudio = prefs.getBoolean(ScreenRecordService.KEY_AUDIO, true)
         val needed = mutableListOf<String>()
         if (wantAudio && !granted(Manifest.permission.RECORD_AUDIO)) {

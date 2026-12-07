@@ -30,13 +30,14 @@ class DriveUploadWorker(ctx: Context, params: WorkerParameters) : CoroutineWorke
         private const val CHANNEL_ID = "drive_upload"
         private const val KEY_URI = "uri"
         private const val KEY_NAME = "name"
+        private const val KEY_MIME = "mime"
         private const val MAX_ATTEMPTS = 6
 
-        fun enqueue(context: Context, uri: Uri, name: String) {
+        fun enqueue(context: Context, uri: Uri, name: String, mime: String = "video/mp4") {
             val wifiOnly = context.getSharedPreferences(ScreenRecordService.PREFS, Context.MODE_PRIVATE)
                 .getBoolean(ScreenRecordService.KEY_WIFI_ONLY, true)
             val request = OneTimeWorkRequestBuilder<DriveUploadWorker>()
-                .setInputData(workDataOf(KEY_URI to uri.toString(), KEY_NAME to name))
+                .setInputData(workDataOf(KEY_URI to uri.toString(), KEY_NAME to name, KEY_MIME to mime))
                 .setConstraints(
                     Constraints.Builder()
                         .setRequiredNetworkType(if (wifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED)
@@ -54,6 +55,7 @@ class DriveUploadWorker(ctx: Context, params: WorkerParameters) : CoroutineWorke
     override suspend fun doWork(): Result {
         val uri = Uri.parse(inputData.getString(KEY_URI) ?: return Result.failure())
         val name = inputData.getString(KEY_NAME) ?: return Result.failure()
+        val mime = inputData.getString(KEY_MIME) ?: "video/mp4"
 
         try { setForeground(foregroundInfo(name, 0)) } catch (e: Exception) {
             Log.w(TAG, "Tidak bisa jalan sebagai foreground, lanjut biasa", e)
@@ -63,7 +65,7 @@ class DriveUploadWorker(ctx: Context, params: WorkerParameters) : CoroutineWorke
             try {
                 val token = DriveUploader.accessToken(applicationContext)
                 var last = -10
-                DriveUploader.upload(applicationContext, token, uri, name) { pct ->
+                DriveUploader.upload(applicationContext, token, uri, name, mime) { pct ->
                     if (pct >= last + 5) {
                         last = pct
                         notify(progressNotification(name, pct))

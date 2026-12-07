@@ -25,6 +25,10 @@ class ProjectionActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (AudioRecordService.isRecording) {
+            Toast.makeText(this, "Sedang merekam audio. Hentikan dulu sebelum merekam layar.", Toast.LENGTH_LONG).show()
+            finish(); return
+        }
         if (savedInstanceState == null) {
             captureLauncher.launch(ScreenRecordService.captureIntent(this))
         }
