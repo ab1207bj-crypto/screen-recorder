@@ -12,6 +12,7 @@
 - Rekam layar HP dalam MP4 H.264, 30 fps
 - Rekam suara mikrofon (bisa dinyalakan atau dimatikan)
 - **Perekam audio** (suara mikrofon, format M4A/AAC): jeda/lanjut, indikator level suara, tetap merekam saat layar mati, bisa diputar, dibagikan, dan ikut diunggah ke Google Drive
+- **Tema terang/gelap/ikuti sistem** dan **identitas pengguna** (nama, instansi) di Pengaturan; hasil pindaian bisa diberi **QR code** berisi nama dan instansi (plus keterangan teks kecil di pojok kanan bawah)
 - **Daftar hasil rekaman**: tombol di halaman depan membuka daftar video, audio, teks, dan dokumen (buka, bagikan, hapus)
 - **Pindai dokumen** (ML Kit Document Scanner): deteksi tepi otomatis, banyak halaman, simpan PDF (`Documents/ARD Recorder`) dan foto (`Pictures/ARD Recorder`), pilihan kualitas (Tinggi/Sedang/Rendah), pilihan **kualitas** (Hemat/Standar/Tinggi), **gabungkan** halaman ke pindaian terakhir atau gabungkan beberapa PDF/foto jadi satu PDF, OCR teks opsional, bagikan, dan unggah ke Drive
 - **Suara ke teks** saat merekam audio (Indonesia, English, atau bahasa HP): teks tampil langsung, bisa disalin, dibagikan, dan disimpan sebagai `.txt` di `Documents/ARD Recorder`. Ada mode **teks saja** tanpa file audio
@@ -79,6 +80,8 @@ app/src/main/java/id/abipraya/ardrecorder/
 ├── Punctuator.kt              # Tanda baca otomatis untuk teks
 ├── PdfWriter.kt               # Penulis PDF dari halaman JPEG (kontrol kualitas)
 ├── RecordingsActivity.kt      # Daftar hasil (video/audio/teks/dokumen)
+├── ThemeHelper.kt / ArdApp.kt # Tema terang/gelap
+├── UserProfile.kt / QrStamp.kt # Identitas pengguna dan stempel QR di hasil pindai
 ├── ScanActivity.kt            # Pindai dokumen (PDF/foto/OCR)
 ├── AudioRecordService.kt      # Foreground service perekam audio (MediaRecorder, M4A) + suara ke teks (SpeechRecognizer)
 ├── SettingsActivity.kt        # Pengaturan: suara, mode layar, tombol melayang, penyimpanan, Drive

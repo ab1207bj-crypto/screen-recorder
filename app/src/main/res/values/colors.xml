@@ -1,11 +1,17 @@
 <resources>
+    <!-- Tema terang (bawaan tanpa -night). ard_black tetap gelap: dipakai sebagai teks di atas tombol emas. -->
     <color name="ard_black">#0B0704</color>
     <color name="ard_brown">#1A110A</color>
     <color name="ard_brown_light">#2A1C10</color>
-    <color name="ard_gold">#E0A93B</color>
-    <color name="ard_gold_light">#F5C96A</color>
-    <color name="ard_gold_dark">#B07A1E</color>
-    <color name="ard_cream">#F3E6CE</color>
-    <color name="ard_cream_dim">#A8977C</color>
-    <color name="ard_red">#E5484D</color>
+    <color name="ard_gold">#B8801A</color>
+    <color name="ard_gold_light">#D9A441</color>
+    <color name="ard_gold_dark">#8A5E10</color>
+    <color name="ard_cream">#2A1C10</color>
+    <color name="ard_cream_dim">#6F5F47</color>
+    <color name="ard_red">#C93036</color>
+    <color name="ard_bg_top">#FFF9EC</color>
+    <color name="ard_bg_mid">#FBF3E1</color>
+    <color name="ard_bg_end">#F1E4C8</color>
+    <color name="ard_card">#E6FFFFFF</color>
+    <color name="ard_card_alt">#FFEDEA</color>
 </resources>

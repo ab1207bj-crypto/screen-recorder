@@ -48,4 +48,6 @@ dependencies {
     // Pindai dokumen (modul pemindai diunduh oleh Google Play Services) dan OCR teks
     implementation("com.google.android.gms:play-services-mlkit-document-scanner:16.0.0")
     implementation("com.google.mlkit:text-recognition:16.0.1")
+    // QR code identitas pada hasil pindaian
+    implementation("com.google.zxing:core:3.5.3")
 }

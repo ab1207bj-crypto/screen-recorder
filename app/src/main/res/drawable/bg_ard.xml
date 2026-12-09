@@ -5,9 +5,9 @@
         <shape>
             <gradient
                 android:angle="270"
-                android:startColor="@color/ard_brown"
-                android:centerColor="@color/ard_black"
-                android:endColor="#050302" />
+                android:startColor="@color/ard_bg_top"
+                android:centerColor="@color/ard_bg_mid"
+                android:endColor="@color/ard_bg_end" />
         </shape>
     </item>
     <!-- Cahaya emas lembut di belakang logo -->

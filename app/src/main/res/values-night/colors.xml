@@ -1,0 +1,17 @@
+<resources>
+    <!-- Tema gelap -->
+    <color name="ard_black">#0B0704</color>
+    <color name="ard_brown">#1A110A</color>
+    <color name="ard_brown_light">#2A1C10</color>
+    <color name="ard_gold">#E0A93B</color>
+    <color name="ard_gold_light">#F5C96A</color>
+    <color name="ard_gold_dark">#B07A1E</color>
+    <color name="ard_cream">#F3E6CE</color>
+    <color name="ard_cream_dim">#A8977C</color>
+    <color name="ard_red">#E5484D</color>
+    <color name="ard_bg_top">#1A110A</color>
+    <color name="ard_bg_mid">#0B0704</color>
+    <color name="ard_bg_end">#050302</color>
+    <color name="ard_card">#CC140D08</color>
+    <color name="ard_card_alt">#1A0B0B</color>
+</resources>

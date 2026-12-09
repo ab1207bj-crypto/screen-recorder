@@ -48,6 +48,7 @@ class ScanActivity : AppCompatActivity() {
         const val KEY_OCR = "scan_ocr"
         const val KEY_QUALITY = "scan_quality"
         const val KEY_APPEND = "scan_append"
+        const val KEY_QR = "scan_qr"
         /** nama, sisi terpanjang (px), kualitas JPEG */
         val QUALITIES = listOf(
             Triple("Hemat (file kecil)", 1240, 60),
@@ -86,6 +87,8 @@ class ScanActivity : AppCompatActivity() {
         binding.switchOcr.isChecked = prefs.getBoolean(KEY_OCR, false)
         binding.switchOcr.setOnCheckedChangeListener { _, on -> prefs.edit().putBoolean(KEY_OCR, on).apply() }
         binding.btnScan.setOnClickListener { startScan() }
+        binding.switchQr.isChecked = prefs.getBoolean(KEY_QR, true)
+        binding.switchQr.setOnCheckedChangeListener { _, on -> prefs.edit().putBoolean(KEY_QR, on).apply() }
         binding.switchAppend.isChecked = prefs.getBoolean(KEY_APPEND, false)
         binding.switchAppend.setOnCheckedChangeListener { _, on -> prefs.edit().putBoolean(KEY_APPEND, on).apply() }
         updateQualityLabel()
@@ -148,6 +151,9 @@ class ScanActivity : AppCompatActivity() {
         val scannerPdf = r.pdf?.uri
         val pages = r.pages.orEmpty().map { it.imageUri }
         val append = binding.switchAppend.isChecked
+        val stamp = binding.switchQr.isChecked && UserProfile.isSet(this)
+        if (binding.switchQr.isChecked && !stamp) toast("QR tidak ditambahkan: isi Nama/Instansi di Pengaturan dulu")
+        val stampSet = if (stamp) pages.toSet() else emptySet()
         val sources = mutableListOf<Uri>()
         if (append) lastUri()?.let { sources += it }
         sources += pages
@@ -161,7 +167,7 @@ class ScanActivity : AppCompatActivity() {
             var pageCount = 0
             try {
                 if (sources.isNotEmpty()) {
-                    val res = buildPdf(sources, "$base.pdf")
+                    val res = buildPdf(sources, "$base.pdf", stampSet)
                     pdfSaved = res?.first
                     pageCount = res?.second ?: 0
                 }
@@ -173,7 +179,9 @@ class ScanActivity : AppCompatActivity() {
                 }
                 pages.forEachIndexed { i, u ->
                     saveWith("${base}_${i + 1}.jpg", "image/jpeg", Environment.DIRECTORY_PICTURES, true) { o ->
-                        contentResolver.openInputStream(u)?.use { it.copyTo(o) }
+                        if (stamp) {
+                            readImage(u, 3508, 92, true)?.let { o.write(it.jpeg) }
+                        } else contentResolver.openInputStream(u)?.use { it.copyTo(o) }
                     }
                 }
             } catch (e: Exception) {
@@ -236,14 +244,14 @@ class ScanActivity : AppCompatActivity() {
     // ---------- Susun PDF sesuai kualitas ----------
 
     /** Baca semua halaman dari [sources] (PDF atau foto), kecilkan + kompres JPEG sesuai kualitas, tulis PDF. */
-    private fun buildPdf(sources: List<Uri>, name: String): Pair<Pair<Uri, String>, Int>? {
+    private fun buildPdf(sources: List<Uri>, name: String, stampSet: Set<Uri> = emptySet()): Pair<Pair<Uri, String>, Int>? {
         val (_, maxDim, jpegQ) = QUALITIES[qualityIndex()]
         val pages = mutableListOf<PdfWriter.Page>()
         for (u in sources) {
             try {
                 val mime = contentResolver.getType(u).orEmpty()
                 val isPdf = mime == "application/pdf" || u.toString().lowercase(Locale.ROOT).endsWith(".pdf")
-                if (isPdf) readPdf(u, maxDim, jpegQ, pages) else readImage(u, maxDim, jpegQ)?.let { pages += it }
+                if (isPdf) readPdf(u, maxDim, jpegQ, pages) else readImage(u, maxDim, jpegQ, u in stampSet)?.let { pages += it }
             } catch (e: Exception) {
                 Log.w(TAG, "Lewati file yang tak terbaca: $u", e)
             }
@@ -261,7 +269,7 @@ class ScanActivity : AppCompatActivity() {
         return PdfWriter.Page(bos.toByteArray(), bmp.width, bmp.height)
     }
 
-    private fun readImage(u: Uri, maxDim: Int, q: Int): PdfWriter.Page? {
+    private fun readImage(u: Uri, maxDim: Int, q: Int, stamp: Boolean = false): PdfWriter.Page? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         contentResolver.openInputStream(u)?.use { BitmapFactory.decodeStream(it, null, bounds) }
         if (bounds.outWidth <= 0) return null
@@ -289,6 +297,11 @@ class ScanActivity : AppCompatActivity() {
             val t = Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, m, true)
             if (t !== bmp) bmp.recycle()
             bmp = t
+        }
+        if (stamp) {
+            val mb = if (bmp.isMutable) bmp else bmp.copy(Bitmap.Config.ARGB_8888, true)
+            if (mb !== bmp) { bmp.recycle(); bmp = mb }
+            try { QrStamp.draw(bmp, UserProfile.name(this), UserProfile.org(this)) } catch (e: Exception) { Log.w(TAG, "QR gagal", e) }
         }
         val page = encode(bmp, q)
         bmp.recycle()

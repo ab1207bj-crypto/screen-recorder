@@ -111,6 +111,26 @@ class SettingsActivity : AppCompatActivity() {
         binding.btnOrientation.setOnClickListener { chooseOrientation() }
         binding.btnQuality.setOnClickListener { chooseQuality() }
 
+        // Tema dan identitas
+        binding.btnTheme.text = "Tema: " + ThemeHelper.label(this)
+        binding.btnTheme.setOnClickListener { chooseTheme() }
+        binding.etName.setText(UserProfile.name(this))
+        binding.etOrg.setText(UserProfile.org(this))
+        binding.etName.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {}
+            override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {}
+            override fun afterTextChanged(s: android.text.Editable?) {
+                prefs.edit().putString(UserProfile.KEY_NAME, s?.toString().orEmpty().trim()).apply()
+            }
+        })
+        binding.etOrg.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {}
+            override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {}
+            override fun afterTextChanged(s: android.text.Editable?) {
+                prefs.edit().putString(UserProfile.KEY_ORG, s?.toString().orEmpty().trim()).apply()
+            }
+        })
+
         // Tombol melayang
         binding.switchFloating.setOnClickListener {
             if (binding.switchFloating.isChecked) enableFloatingButton()
@@ -143,6 +163,22 @@ class SettingsActivity : AppCompatActivity() {
             else Toast.makeText(this, "Izin tampil di atas aplikasi lain belum diberikan", Toast.LENGTH_LONG).show()
         }
         updateUi()
+    }
+
+    // ---------- Tema ----------
+
+    private fun chooseTheme() {
+        val opts = ThemeHelper.options
+        val cur = opts.indexOfFirst { it.first == ThemeHelper.current(this) }.coerceAtLeast(0)
+        AlertDialog.Builder(this)
+            .setTitle("Tema tampilan")
+            .setSingleChoiceItems(opts.map { it.second }.toTypedArray(), cur) { dialog, which ->
+                prefs.edit().putString(ThemeHelper.KEY_THEME, opts[which].first).apply()
+                dialog.dismiss()
+                ThemeHelper.apply(this)   // layar dibuat ulang otomatis dengan tema baru
+            }
+            .setNegativeButton("Batal", null)
+            .show()
     }
 
     // ---------- Kualitas rekaman ----------

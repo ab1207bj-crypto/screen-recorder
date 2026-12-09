@@ -76,6 +76,16 @@
                 app:thumbTint="@color/ard_cream"
                 app:trackTint="@color/ard_gold_dark" />
 
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/switchQr"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Tambahkan QR identitas (nama &amp; instansi)"
+                android:textColor="@color/ard_cream"
+                android:textSize="15sp"
+                app:thumbTint="@color/ard_cream"
+                app:trackTint="@color/ard_gold_dark" />
+
             <androidx.appcompat.widget.AppCompatButton
                 android:id="@+id/btnQuality"
                 android:layout_width="match_parent"
