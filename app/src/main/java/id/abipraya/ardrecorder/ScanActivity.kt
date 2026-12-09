@@ -60,7 +60,6 @@ class ScanActivity : AppCompatActivity() {
             Triple("Standar", 1754, 80),
             Triple("Tinggi (tajam)", 3508, 92)
         )
-        const val KEY_QUALITY = "scan_quality"   // high | medium | low
         private const val TAG = "ScanActivity"
     }
 
@@ -111,7 +110,6 @@ class ScanActivity : AppCompatActivity() {
             mergeLauncher.launch(arrayOf("application/pdf", "image/*"))
         }
         updateQualityLabel()
-        binding.btnQuality.setOnClickListener { chooseQuality() }
         binding.btnOpenPdf.setOnClickListener { lastUri()?.let { openPdf(it) } }
         binding.btnSharePdf.setOnClickListener { lastUri()?.let { sharePdf(it) } }
         binding.btnCopyOcr.setOnClickListener {
