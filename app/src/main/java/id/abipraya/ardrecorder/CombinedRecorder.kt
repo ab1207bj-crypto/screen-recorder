@@ -45,6 +45,9 @@ class CombinedRecorder(private val outFd: FileDescriptor) {
     @Volatile private var failed = false
 
     private val queue = ArrayBlockingQueue<ByteArray>(120)
+    /** Rekaman ~0,6 detik terakhir: diputar ulang di awal sesi pengenalan baru agar kata pertama tidak hilang. */
+    private val preroll = java.util.ArrayDeque<ByteArray>()
+    private val prerollMax = 5
     private val lock = Any()
     private var sink: OutputStream? = null
     private var recogSrc: ParcelFileDescriptor? = null
@@ -86,6 +89,7 @@ class CombinedRecorder(private val outFd: FileDescriptor) {
         val pipe = ParcelFileDescriptor.createPipe()
         synchronized(lock) {
             queue.clear()
+            preroll.forEach { queue.offer(it) }
             sink = ParcelFileDescriptor.AutoCloseOutputStream(pipe[1])
             recogSrc = pipe[0]
         }
@@ -139,7 +143,11 @@ class CombinedRecorder(private val outFd: FileDescriptor) {
                 if (p > 3000 && !paused) loud = true
                 if (paused) continue
                 encode(buf, n)
-                if (synchronized(lock) { sink } != null) queue.offer(buf.copyOf(n))
+                val copy = buf.copyOf(n)
+                synchronized(lock) {
+                    if (sink != null) queue.offer(copy)
+                    else { preroll.addLast(copy); while (preroll.size > prerollMax) preroll.removeFirst() }
+                }
             }
         } catch (e: Exception) {
             Log.e(TAG, "Perekaman terhenti", e)

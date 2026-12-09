@@ -250,7 +250,9 @@ class AudioRecordService : Service() {
 
         override fun onResults(results: Bundle?) {
             consecutiveFailures = 0
-            val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+            var text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+            // Jika hasil akhir kosong tapi sempat ada teks sementara, jangan dibuang
+            if (text.isBlank()) text = partialText
             partialText = ""
             silentFailures = 0
             if (text.isNotBlank()) appendTranscript(text)
@@ -258,7 +260,8 @@ class AudioRecordService : Service() {
         }
 
         override fun onError(error: Int) {
-            partialText = ""
+            // Simpan dulu teks sementara agar tidak hilang saat pengenal suara dimulai ulang
+            if (partialText.isNotBlank()) { appendTranscript(partialText); partialText = "" }
             val c = combined
             if (c != null && c.consumeLoud() &&
                 (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT ||
@@ -334,6 +337,9 @@ class AudioRecordService : Service() {
                         putExtra(RecognizerIntent.EXTRA_LANGUAGE, sttLanguage)
                         putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                         putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+                        // Toleransi jeda bicara lebih lama supaya tidak terpotong di tengah kalimat
+                        putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 3000L)
+                        putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 2500L)
                         putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName)
                         if (Build.VERSION.SDK_INT >= 33) {
                             // Minta tanda baca otomatis (jika didukung pengenal suara)

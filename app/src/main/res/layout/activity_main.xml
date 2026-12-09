@@ -252,5 +252,16 @@
         android:textColor="@color/ard_black"
         android:textSize="17sp"
         android:textStyle="bold" />
+
+    <androidx.appcompat.widget.AppCompatButton
+        android:id="@+id/btnList"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:layout_marginTop="10dp"
+        android:background="@drawable/btn_outline_gold"
+        android:text="DAFTAR HASIL REKAMAN"
+        android:textColor="@color/ard_gold"
+        android:textSize="13sp"
+        android:textStyle="bold" />
 </LinearLayout>
 </ScrollView>
