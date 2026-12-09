@@ -11,6 +11,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.media.MediaRecorder
 import android.net.Uri
+import android.os.Bundle
 import android.os.Build
 import android.os.Environment
 import android.os.Handler
@@ -18,6 +19,9 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
 import android.provider.MediaStore
 import android.util.Log
 import android.widget.Toast
@@ -38,6 +42,12 @@ class AudioRecordService : Service() {
         const val ACTION_RESUME = "AUDIO_RESUME"
         const val KEY_LAST_URI = "last_audio_uri"
         const val KEY_LAST_NAME = "last_audio_name"
+        const val KEY_LAST_TEXT_URI = "last_text_uri"
+        const val KEY_LAST_TEXT_NAME = "last_text_name"
+        const val KEY_STT = "stt_enabled"
+        const val KEY_STT_LANG = "stt_lang"
+        const val KEY_SAVE_AUDIO = "audio_save_file"
+        const val LANG_SYSTEM = "system"
         const val MIME = "audio/mp4"
         private const val CHANNEL_ID = "audio_record"
         private const val NOTIF_ID = 3
@@ -53,6 +63,28 @@ class AudioRecordService : Service() {
         @Volatile
         var isPaused = false
             private set(value) { field = value; notifyListeners() }
+
+        /** Teks hasil pengenalan suara yang sudah final (bertambah selama merekam). */
+        @Volatile
+        var transcript = ""
+            private set(value) { field = value; notifyListeners() }
+
+        /** Teks sementara yang sedang diucapkan (belum final). */
+        @Volatile
+        var partialText = ""
+            private set(value) { field = value; notifyListeners() }
+
+        /** Pesan status/galat pengenalan suara (mis. tidak ada internet). */
+        @Volatile
+        var sttMessage: String? = null
+            private set(value) { field = value; notifyListeners() }
+
+        @Volatile
+        var sttRunning = false
+            private set(value) { field = value; notifyListeners() }
+
+        fun fullText(): String =
+            listOf(transcript, partialText).filter { it.isNotBlank() }.joinToString(" ").trim()
 
         @Volatile private var accumulated = 0L
         @Volatile private var segmentStart = 0L
@@ -88,6 +120,12 @@ class AudioRecordService : Service() {
     private var pfd: ParcelFileDescriptor? = null
     private var audioUri: Uri? = null
     private var audioName: String? = null
+    private var baseName: String = ""
+
+    // --- Suara ke teks ---
+    private var recognizer: SpeechRecognizer? = null
+    private var consecutiveFailures = 0
+    private val restartRunnable = Runnable { createRecognizerAndListen() }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -116,42 +154,60 @@ class AudioRecordService : Service() {
     }
 
     private fun startRecording() {
+        val prefs = getSharedPreferences(ScreenRecordService.PREFS, MODE_PRIVATE)
+        var transcribe = prefs.getBoolean(KEY_STT, false)
+        if (transcribe && !SpeechRecognizer.isRecognitionAvailable(this)) {
+            toast("Pengenal suara tidak tersedia di HP ini (pasang/aktifkan aplikasi Google)")
+            transcribe = false
+        }
+        // Sesi baru: kosongkan teks sesi sebelumnya
+        transcript = ""
+        partialText = ""
+        sttMessage = null
+        prefs.edit().remove(KEY_LAST_TEXT_URI).remove(KEY_LAST_TEXT_NAME).apply()
+        // Kalau teks dimatikan, file audio selalu disimpan
+        val saveAudio = prefs.getBoolean(KEY_SAVE_AUDIO, true) || !transcribe
+        val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+        baseName = (if (saveAudio) "Audio_" else "Teks_") + stamp
         try {
-            val name = "Audio_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date()) + ".m4a"
-            audioName = name
-            val values = ContentValues().apply {
-                put(MediaStore.Audio.Media.DISPLAY_NAME, name)
-                put(MediaStore.Audio.Media.MIME_TYPE, MIME)
-                put(MediaStore.Audio.Media.RELATIVE_PATH, Environment.DIRECTORY_MUSIC + "/ARD Recorder")
-                put(MediaStore.Audio.Media.IS_PENDING, 1)
-            }
-            val volume = StorageHelper.resolve(this)
-            audioUri = try {
-                contentResolver.insert(MediaStore.Audio.Media.getContentUri(volume), values)
-            } catch (e: Exception) {
-                Log.w(TAG, "Gagal menyimpan di $volume, pakai memori internal", e)
-                null
-            } ?: contentResolver.insert(
-                MediaStore.Audio.Media.getContentUri(StorageHelper.PRIMARY), values
-            ) ?: throw IllegalStateException("Gagal membuat file audio")
-            pfd = contentResolver.openFileDescriptor(audioUri!!, "w")
+            if (saveAudio) {
+                val name = "$baseName.m4a"
+                audioName = name
+                val values = ContentValues().apply {
+                    put(MediaStore.Audio.Media.DISPLAY_NAME, name)
+                    put(MediaStore.Audio.Media.MIME_TYPE, MIME)
+                    put(MediaStore.Audio.Media.RELATIVE_PATH, Environment.DIRECTORY_MUSIC + "/ARD Recorder")
+                    put(MediaStore.Audio.Media.IS_PENDING, 1)
+                }
+                val volume = StorageHelper.resolve(this)
+                audioUri = try {
+                    contentResolver.insert(MediaStore.Audio.Media.getContentUri(volume), values)
+                } catch (e: Exception) {
+                    Log.w(TAG, "Gagal menyimpan di $volume, pakai memori internal", e)
+                    null
+                } ?: contentResolver.insert(
+                    MediaStore.Audio.Media.getContentUri(StorageHelper.PRIMARY), values
+                ) ?: throw IllegalStateException("Gagal membuat file audio")
+                pfd = contentResolver.openFileDescriptor(audioUri!!, "w")
 
-            recorder = (if (Build.VERSION.SDK_INT >= 31) MediaRecorder(this)
-            else @Suppress("DEPRECATION") MediaRecorder()).apply {
-                setAudioSource(MediaRecorder.AudioSource.MIC)
-                setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
-                setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
-                setAudioEncodingBitRate(128_000)
-                setAudioSamplingRate(44_100)
-                setOutputFile(pfd!!.fileDescriptor)
-                prepare()
-                start()
+                recorder = (if (Build.VERSION.SDK_INT >= 31) MediaRecorder(this)
+                else @Suppress("DEPRECATION") MediaRecorder()).apply {
+                    setAudioSource(MediaRecorder.AudioSource.MIC)
+                    setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+                    setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+                    setAudioEncodingBitRate(128_000)
+                    setAudioSamplingRate(44_100)
+                    setOutputFile(pfd!!.fileDescriptor)
+                    prepare()
+                    start()
+                }
+                recorderRef = recorder
             }
-            recorderRef = recorder
             accumulated = 0L
             segmentStart = SystemClock.elapsedRealtime()
             isPaused = false
             isRecording = true
+            if (transcribe) startRecognition(prefs.getString(KEY_STT_LANG, "id-ID") ?: "id-ID")
             updateNotification()
         } catch (e: Exception) {
             Log.e(TAG, "Gagal mulai merekam audio", e)
@@ -160,10 +216,135 @@ class AudioRecordService : Service() {
         }
     }
 
+    // ---------- Suara ke teks (SpeechRecognizer) ----------
+
+    private var sttLanguage = "id-ID"
+
+    private val sttListener = object : RecognitionListener {
+        override fun onReadyForSpeech(params: Bundle?) { sttMessage = null }
+        override fun onBeginningOfSpeech() {}
+        override fun onRmsChanged(rmsdB: Float) {}
+        override fun onBufferReceived(buffer: ByteArray?) {}
+        override fun onEndOfSpeech() {}
+        override fun onEvent(eventType: Int, params: Bundle?) {}
+
+        override fun onPartialResults(partialResults: Bundle?) {
+            consecutiveFailures = 0
+            partialText = partialResults
+                ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+        }
+
+        override fun onResults(results: Bundle?) {
+            consecutiveFailures = 0
+            val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+            partialText = ""
+            if (text.isNotBlank()) transcript = listOf(transcript, text.trim()).filter { it.isNotEmpty() }.joinToString(" ")
+            scheduleRestart(50)
+        }
+
+        override fun onError(error: Int) {
+            partialText = ""
+            when (error) {
+                // Diam sebentar / tidak ada ucapan: wajar, dengarkan lagi
+                SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT,
+                SpeechRecognizer.ERROR_CLIENT -> scheduleRestart(100)
+
+                SpeechRecognizer.ERROR_RECOGNIZER_BUSY, SpeechRecognizer.ERROR_TOO_MANY_REQUESTS,
+                11 /* SERVER_DISCONNECTED */ -> scheduleRestart(800)
+
+                SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT,
+                SpeechRecognizer.ERROR_SERVER -> {
+                    sttMessage = "Tidak ada koneksi internet, teks tertunda"
+                    scheduleRestart(3000)
+                }
+
+                SpeechRecognizer.ERROR_AUDIO -> {
+                    consecutiveFailures++
+                    if (consecutiveFailures >= 3) {
+                        sttFatal("Mikrofon dipakai bersamaan dan tidak bisa dibagi di HP ini. " +
+                                "Matikan \"Simpan file audio\" untuk mode teks saja.")
+                    } else scheduleRestart(1500)
+                }
+
+                SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> sttFatal("Izin mikrofon belum diberikan")
+                12, 13 -> sttFatal("Bahasa ini tidak didukung pengenal suara di HP ini")
+                else -> {
+                    consecutiveFailures++
+                    if (consecutiveFailures >= 5) sttFatal("Pengenal suara berhenti (kode $error)")
+                    else scheduleRestart(500)
+                }
+            }
+        }
+    }
+
+    private fun startRecognition(language: String) {
+        sttLanguage = if (language == LANG_SYSTEM) Locale.getDefault().toLanguageTag() else language
+        transcript = ""
+        partialText = ""
+        sttMessage = null
+        consecutiveFailures = 0
+        sttRunning = true
+        createRecognizerAndListen()
+    }
+
+    private fun createRecognizerAndListen() {
+        if (!sttRunning || !isRecording || isPaused) return
+        destroyRecognizer()
+        try {
+            recognizer = SpeechRecognizer.createSpeechRecognizer(this).apply {
+                setRecognitionListener(sttListener)
+                startListening(
+                    Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                        putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                        putExtra(RecognizerIntent.EXTRA_LANGUAGE, sttLanguage)
+                        putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                        putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+                        putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName)
+                    }
+                )
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Gagal memulai pengenal suara", e)
+            consecutiveFailures++
+            if (consecutiveFailures >= 5) sttFatal("Pengenal suara tidak bisa dimulai") else scheduleRestart(1000)
+        }
+    }
+
+    private fun scheduleRestart(delayMs: Long) {
+        mainHandler.removeCallbacks(restartRunnable)
+        if (sttRunning && isRecording && !isPaused) mainHandler.postDelayed(restartRunnable, delayMs)
+    }
+
+    private fun destroyRecognizer() {
+        try { recognizer?.cancel() } catch (_: Exception) {}
+        try { recognizer?.destroy() } catch (_: Exception) {}
+        recognizer = null
+    }
+
+    /** Hentikan teks, simpan sisa ucapan yang belum final. */
+    private fun stopRecognition() {
+        mainHandler.removeCallbacks(restartRunnable)
+        if (partialText.isNotBlank()) {
+            transcript = listOf(transcript, partialText.trim()).filter { it.isNotEmpty() }.joinToString(" ")
+            partialText = ""
+        }
+        destroyRecognizer()
+        sttRunning = false
+    }
+
+    private fun sttFatal(msg: String) {
+        mainHandler.removeCallbacks(restartRunnable)
+        destroyRecognizer()
+        sttRunning = false
+        sttMessage = msg
+        toast(msg)
+    }
+
     private fun pauseRecording() {
         if (!isRecording || isPaused) return
         try {
             recorder?.pause()
+            if (sttRunning) { stopRecognitionKeepRunning() }
             accumulated += SystemClock.elapsedRealtime() - segmentStart
             isPaused = true
             updateNotification()
@@ -172,12 +353,23 @@ class AudioRecordService : Service() {
         }
     }
 
+    /** Jeda: simpan ucapan sementara dan hentikan mendengarkan, tapi mode teks tetap aktif. */
+    private fun stopRecognitionKeepRunning() {
+        mainHandler.removeCallbacks(restartRunnable)
+        if (partialText.isNotBlank()) {
+            transcript = listOf(transcript, partialText.trim()).filter { it.isNotEmpty() }.joinToString(" ")
+            partialText = ""
+        }
+        destroyRecognizer()
+    }
+
     private fun resumeRecording() {
         if (!isRecording || !isPaused) return
         try {
             recorder?.resume()
             segmentStart = SystemClock.elapsedRealtime()
             isPaused = false
+            if (sttRunning) scheduleRestart(100)
             updateNotification()
         } catch (e: Exception) {
             Log.w(TAG, "resume gagal", e)
@@ -185,13 +377,19 @@ class AudioRecordService : Service() {
     }
 
     private fun stopRecording() {
-        if (recorder == null && !isRecording) {
+        if (!isRecording && recorder == null) {
+            stopRecognition()
             deleteUnfinished()
             stopForegroundCompat(); stopSelf(); return
         }
-        var ok = isRecording
-        try { recorder?.stop() } catch (e: Exception) { ok = false; Log.w(TAG, "stop() gagal", e) }
-        try { recorder?.release() } catch (_: Exception) {}
+        val wasRecording = isRecording
+        stopRecognition()   // ambil sisa ucapan terakhir
+
+        var ok = wasRecording
+        if (recorder != null) {
+            try { recorder?.stop() } catch (e: Exception) { ok = false; Log.w(TAG, "stop() gagal", e) }
+            try { recorder?.release() } catch (_: Exception) {}
+        }
         recorder = null
         recorderRef = null
         try { pfd?.close() } catch (_: Exception) {}
@@ -199,6 +397,11 @@ class AudioRecordService : Service() {
         isPaused = false
         isRecording = false
 
+        val prefs = getSharedPreferences(ScreenRecordService.PREFS, MODE_PRIVATE)
+        val driveOn = prefs.getBoolean(ScreenRecordService.KEY_DRIVE_AUTO, false)
+        val messages = mutableListOf<String>()
+
+        // --- File audio ---
         val uri = audioUri
         val name = audioName
         if (uri != null) {
@@ -207,21 +410,54 @@ class AudioRecordService : Service() {
             } else {
                 val v = ContentValues().apply { put(MediaStore.Audio.Media.IS_PENDING, 0) }
                 contentResolver.update(uri, v, null, null)
-                getSharedPreferences(ScreenRecordService.PREFS, MODE_PRIVATE).edit()
-                    .putString(KEY_LAST_URI, uri.toString())
-                    .putString(KEY_LAST_NAME, name)
-                    .apply()
-                val driveOn = getSharedPreferences(ScreenRecordService.PREFS, MODE_PRIVATE)
-                    .getBoolean(ScreenRecordService.KEY_DRIVE_AUTO, false)
+                prefs.edit().putString(KEY_LAST_URI, uri.toString()).putString(KEY_LAST_NAME, name).apply()
                 if (driveOn && name != null) DriveUploadWorker.enqueue(applicationContext, uri, name, MIME)
-                toast("Audio disimpan: $name" + if (driveOn) "\nAkan diunggah ke Google Drive" else "")
+                messages += "Audio disimpan: $name"
             }
         }
+
+        // --- File teks ---
+        val text = transcript.trim()
+        if (wasRecording && text.isNotEmpty()) {
+            val saved = saveTranscript(text)
+            if (saved != null) {
+                val (tUri, tName) = saved
+                prefs.edit().putString(KEY_LAST_TEXT_URI, tUri.toString()).putString(KEY_LAST_TEXT_NAME, tName).apply()
+                if (driveOn) DriveUploadWorker.enqueue(applicationContext, tUri, tName, "text/plain")
+                messages += "Teks disimpan: $tName"
+            }
+        }
+        if (driveOn && messages.isNotEmpty()) messages += "Akan diunggah ke Google Drive"
+        if (messages.isNotEmpty()) toast(messages.joinToString("\n"))
+
         audioUri = null
         audioName = null
 
         stopForegroundCompat()
         stopSelf()
+    }
+
+    /** Simpan teks ke Documents/ARD Recorder/<nama>.txt */
+    private fun saveTranscript(text: String): Pair<Uri, String>? {
+        val name = "$baseName.txt"
+        val values = ContentValues().apply {
+            put(MediaStore.Files.FileColumns.DISPLAY_NAME, name)
+            put(MediaStore.Files.FileColumns.MIME_TYPE, "text/plain")
+            put(MediaStore.Files.FileColumns.RELATIVE_PATH, Environment.DIRECTORY_DOCUMENTS + "/ARD Recorder")
+        }
+        return try {
+            val volume = StorageHelper.resolve(this)
+            val uri = try {
+                contentResolver.insert(MediaStore.Files.getContentUri(volume), values)
+            } catch (e: Exception) { null }
+                ?: contentResolver.insert(MediaStore.Files.getContentUri(StorageHelper.PRIMARY), values)
+                ?: return null
+            contentResolver.openOutputStream(uri)?.use { it.write((text + "\n").toByteArray(Charsets.UTF_8)) }
+            uri to name
+        } catch (e: Exception) {
+            Log.e(TAG, "Gagal menyimpan teks", e)
+            null
+        }
     }
 
     private fun deleteUnfinished() {
@@ -265,7 +501,13 @@ class AudioRecordService : Service() {
         )
         val paused = isPaused
         val b = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle(if (paused) "Rekaman audio dijeda" else "Sedang merekam audio")
+            .setContentTitle(
+                when {
+                    paused -> "Rekaman audio dijeda"
+                    sttRunning -> "Merekam & mengubah suara ke teks"
+                    else -> "Sedang merekam audio"
+                }
+            )
             .setContentText("Ketuk untuk membuka perekam audio")
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setContentIntent(open)

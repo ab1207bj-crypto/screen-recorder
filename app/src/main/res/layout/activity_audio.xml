@@ -134,6 +134,139 @@
                 android:textColor="@color/ard_cream_dim"
                 android:textSize="12sp" />
 
+            <!-- Suara ke teks -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:background="@drawable/card_ard"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:letterSpacing="0.15"
+                    android:text="SUARA KE TEKS"
+                    android:textColor="@color/ard_gold"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/switchStt"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="Tulis ucapan jadi teks (langsung)"
+                    android:textColor="@color/ard_cream"
+                    android:textSize="15sp"
+                    app:thumbTint="@color/ard_cream"
+                    app:trackTint="@color/ard_gold_dark" />
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/switchSaveAudio"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:checked="true"
+                    android:text="Simpan juga file audio"
+                    android:textColor="@color/ard_cream"
+                    android:textSize="14sp"
+                    app:thumbTint="@color/ard_cream"
+                    app:trackTint="@color/ard_gold_dark" />
+
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/btnLang"
+                    android:layout_width="match_parent"
+                    android:layout_height="44dp"
+                    android:layout_marginTop="8dp"
+                    android:background="@drawable/btn_outline_gold"
+                    android:gravity="start|center_vertical"
+                    android:paddingHorizontal="20dp"
+                    android:text="Bahasa: Indonesia"
+                    android:textAllCaps="false"
+                    android:textColor="@color/ard_gold"
+                    android:textSize="14sp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="Butuh internet dan aplikasi Google. Jika file audio hening saat teks aktif, matikan &quot;Simpan juga file audio&quot; (mode teks saja)."
+                    android:textColor="@color/ard_cream_dim"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <!-- Hasil teks -->
+            <LinearLayout
+                android:id="@+id/cardText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:background="@drawable/card_ard"
+                android:orientation="vertical"
+                android:padding="16dp"
+                android:visibility="gone">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:letterSpacing="0.15"
+                    android:text="TEKS"
+                    android:textColor="@color/ard_gold"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tvSttState"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:textColor="@color/ard_red"
+                    android:textSize="12sp"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/tvTranscript"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:minHeight="96dp"
+                    android:textColor="@color/ard_cream"
+                    android:textIsSelectable="true"
+                    android:textSize="16sp" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:orientation="horizontal">
+
+                    <androidx.appcompat.widget.AppCompatButton
+                        android:id="@+id/btnCopyText"
+                        android:layout_width="0dp"
+                        android:layout_height="44dp"
+                        android:layout_marginEnd="6dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/btn_outline_gold"
+                        android:text="SALIN"
+                        android:textColor="@color/ard_gold"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+
+                    <androidx.appcompat.widget.AppCompatButton
+                        android:id="@+id/btnShareText"
+                        android:layout_width="0dp"
+                        android:layout_height="44dp"
+                        android:layout_marginStart="6dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/btn_outline_gold"
+                        android:text="BAGIKAN TEKS"
+                        android:textColor="@color/ard_gold"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+            </LinearLayout>
+
             <!-- Rekaman terakhir -->
             <LinearLayout
                 android:id="@+id/cardLast"
