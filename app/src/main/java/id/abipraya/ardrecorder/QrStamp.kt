@@ -25,7 +25,7 @@ object QrStamp {
             mapOf(
                 EncodeHintType.CHARACTER_SET to "UTF-8",
                 EncodeHintType.MARGIN to 0,
-                EncodeHintType.ERROR_CORRECTION_LEVEL to ErrorCorrectionLevel.M
+                EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M
             )
         )
         val canvas = Canvas(bmp)

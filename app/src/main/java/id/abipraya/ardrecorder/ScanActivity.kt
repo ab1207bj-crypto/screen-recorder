@@ -160,8 +160,8 @@ class ScanActivity : AppCompatActivity() {
         setBusy("Menyimpan hasil pindaian...")
         val ocr = binding.switchOcr.isChecked
         Thread {
-            val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-            val base = "Scan_$stamp"
+            val ts = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+            val base = "Scan_$ts"
             val driveOn = prefs.getBoolean(ScreenRecordService.KEY_DRIVE_AUTO, false)
             var pdfSaved: Pair<Uri, String>? = null
             var pageCount = 0
