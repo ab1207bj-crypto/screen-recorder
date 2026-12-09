@@ -9,117 +9,28 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingHorizontal="32dp"
-        android:paddingVertical="16dp">
+        android:orientation="vertical"
+        android:paddingHorizontal="24dp"
+        android:paddingVertical="12dp">
 
-        <!-- Kolom kiri: logo -->
+        <!-- Baris atas: menu kiri | logo + kartu hasil (tengah) | menu kanan -->
         <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
             android:layout_weight="1"
-            android:gravity="center_horizontal"
-            android:orientation="vertical">
+            android:orientation="horizontal">
 
-            <ImageView
-                android:layout_width="wrap_content"
-                android:layout_height="100dp"
-                android:adjustViewBounds="true"
-                android:contentDescription="Logo Abipraya"
-                android:src="@drawable/logo_mark" />
-
-            <ImageView
-                android:layout_width="170dp"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:adjustViewBounds="true"
-                android:contentDescription="ABIPRAYA"
-                android:src="@drawable/logo_abipraya" />
-        </LinearLayout>
-
-        <!-- Kolom kanan: thumbnail, ikon, tombol rekam -->
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="24dp"
-            android:layout_weight="1.2"
-            android:orientation="vertical">
-
-            <FrameLayout
-                android:id="@+id/thumbCard"
-                android:layout_width="match_parent"
-                android:layout_height="150dp"
-                android:background="@drawable/bg_thumb"
-                android:clickable="true"
-                android:focusable="true"
-                android:foreground="?attr/selectableItemBackground"
-                android:padding="1dp">
-
-                <ImageView
-                    android:id="@+id/imgThumb"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:contentDescription="Thumbnail rekaman terakhir"
-                    android:scaleType="fitCenter" />
-
-                <ImageView
-                    android:id="@+id/imgPlay"
-                    android:layout_width="48dp"
-                    android:layout_height="48dp"
-                    android:layout_gravity="center"
-                    android:background="@drawable/bg_play"
-                    android:contentDescription="Putar video"
-                    android:padding="12dp"
-                    android:src="@drawable/ic_play"
-                    android:tint="@color/ard_gold"
-                    android:visibility="gone" />
-
-                <TextView
-                    android:id="@+id/tvEmpty"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="center"
-                    android:text="Belum ada rekaman"
-                    android:textColor="@color/ard_cream_dim"
-                    android:textSize="14sp" />
-
-                <TextView
-                    android:id="@+id/tvRecording"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="top|start"
-                    android:layout_margin="10dp"
-                    android:background="#B3000000"
-                    android:paddingHorizontal="10dp"
-                    android:paddingVertical="4dp"
-                    android:text="● Sedang merekam"
-                    android:textColor="@color/ard_red"
-                    android:textSize="12sp"
-                    android:textStyle="bold"
-                    android:visibility="gone" />
-            </FrameLayout>
-
-            <TextView
-                android:id="@+id/tvLastVideo"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:ellipsize="middle"
-                android:gravity="center"
-                android:singleLine="true"
-                android:textColor="@color/ard_cream_dim"
-                android:textSize="12sp" />
+            <!-- Menu kiri -->
+            <LinearLayout
+                android:layout_width="84dp"
+                android:layout_height="match_parent"
+                android:gravity="center_vertical"
+                android:orientation="vertical">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:orientation="horizontal">
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
+                android:layout_marginTop="0dp"
                 android:gravity="center_horizontal"
                 android:orientation="vertical">
 
@@ -134,18 +45,22 @@
                     android:tint="@color/ard_gold" />
 
                 <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:text="Audio"
-                    android:textColor="@color/ard_cream_dim"
-                    android:textSize="11sp" />
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:autoSizeMaxTextSize="11sp"
+                android:autoSizeMinTextSize="8sp"
+                android:autoSizeTextType="uniform"
+                android:gravity="center"
+                android:maxLines="1"
+                android:text="Audio"
+                android:textColor="@color/ard_cream_dim" />
             </LinearLayout>
 
             <LinearLayout
-                android:layout_width="0dp"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
+                android:layout_marginTop="10dp"
                 android:gravity="center_horizontal"
                 android:orientation="vertical">
 
@@ -160,18 +75,133 @@
                     android:tint="@color/ard_gold" />
 
                 <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:autoSizeMaxTextSize="11sp"
+                android:autoSizeMinTextSize="8sp"
+                android:autoSizeTextType="uniform"
+                android:gravity="center"
+                android:maxLines="1"
+                android:text="Pindai"
+                android:textColor="@color/ard_cream_dim" />
+            </LinearLayout>
+            </LinearLayout>
+
+            <!-- Tengah -->
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginHorizontal="12dp"
+                android:layout_weight="1"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <ImageView
                     android:layout_width="wrap_content"
+                    android:layout_height="64dp"
+                    android:adjustViewBounds="true"
+                    android:contentDescription="Logo Abipraya"
+                    android:src="@drawable/logo_mark" />
+
+                <ImageView
+                    android:layout_width="130dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:adjustViewBounds="true"
+                    android:contentDescription="ABIPRAYA"
+                    android:src="@drawable/logo_abipraya" />
+
+                <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:letterSpacing="0.3"
+                android:text="Record &amp; Scan"
+                android:textColor="@color/ard_gold_light"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+
+                <FrameLayout
+                    android:id="@+id/thumbCard"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_marginTop="10dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_thumb"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:foreground="?attr/selectableItemBackground"
+                    android:minHeight="80dp"
+                    android:padding="1dp">
+
+                    <ImageView
+                        android:id="@+id/imgThumb"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:contentDescription="Thumbnail rekaman terakhir"
+                        android:scaleType="fitCenter" />
+
+                    <ImageView
+                        android:id="@+id/imgPlay"
+                        android:layout_width="44dp"
+                        android:layout_height="44dp"
+                        android:layout_gravity="center"
+                        android:background="@drawable/bg_play"
+                        android:contentDescription="Putar video"
+                        android:padding="11dp"
+                        android:src="@drawable/ic_play"
+                        android:tint="@color/ard_gold"
+                        android:visibility="gone" />
+
+                    <TextView
+                        android:id="@+id/tvEmpty"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center"
+                        android:text="Belum ada rekaman"
+                        android:textColor="@color/ard_cream_dim"
+                        android:textSize="14sp" />
+
+                    <TextView
+                        android:id="@+id/tvRecording"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="top|start"
+                        android:layout_margin="8dp"
+                        android:background="#B3000000"
+                        android:paddingHorizontal="10dp"
+                        android:paddingVertical="4dp"
+                        android:text="● Sedang merekam"
+                        android:textColor="@color/ard_red"
+                        android:textSize="12sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
+                </FrameLayout>
+
+                <TextView
+                    android:id="@+id/tvLastVideo"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="Pindai"
+                    android:ellipsize="middle"
+                    android:gravity="center"
+                    android:singleLine="true"
                     android:textColor="@color/ard_cream_dim"
                     android:textSize="11sp" />
             </LinearLayout>
 
+            <!-- Menu kanan -->
             <LinearLayout
-                android:layout_width="0dp"
+                android:layout_width="84dp"
+                android:layout_height="match_parent"
+                android:gravity="center_vertical"
+                android:orientation="vertical">
+
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
+                android:layout_marginTop="0dp"
                 android:gravity="center_horizontal"
                 android:orientation="vertical">
 
@@ -186,17 +216,22 @@
                     android:tint="@color/ard_gold" />
 
                 <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:text="Pengaturan"
-                    android:textColor="@color/ard_cream_dim"
-                    android:textSize="11sp" />
-            </LinearLayout>
-            <LinearLayout
-                android:layout_width="0dp"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
+                android:layout_marginTop="4dp"
+                android:autoSizeMaxTextSize="11sp"
+                android:autoSizeMinTextSize="8sp"
+                android:autoSizeTextType="uniform"
+                android:gravity="center"
+                android:maxLines="1"
+                android:text="Pengaturan"
+                android:textColor="@color/ard_cream_dim" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
                 android:gravity="center_horizontal"
                 android:orientation="vertical">
 
@@ -211,17 +246,22 @@
                     android:tint="@color/ard_gold" />
 
                 <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:text="Bagikan"
-                    android:textColor="@color/ard_cream_dim"
-                    android:textSize="11sp" />
-            </LinearLayout>
-            <LinearLayout
-                android:layout_width="0dp"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
+                android:layout_marginTop="4dp"
+                android:autoSizeMaxTextSize="11sp"
+                android:autoSizeMinTextSize="8sp"
+                android:autoSizeTextType="uniform"
+                android:gravity="center"
+                android:maxLines="1"
+                android:text="Bagikan"
+                android:textColor="@color/ard_cream_dim" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
                 android:gravity="center_horizontal"
                 android:orientation="vertical">
 
@@ -236,32 +276,46 @@
                     android:tint="@color/ard_gold" />
 
                 <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:text="Keluar"
-                    android:textColor="@color/ard_cream_dim"
-                    android:textSize="11sp" />
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:autoSizeMaxTextSize="11sp"
+                android:autoSizeMinTextSize="8sp"
+                android:autoSizeTextType="uniform"
+                android:gravity="center"
+                android:maxLines="1"
+                android:text="Keluar"
+                android:textColor="@color/ard_cream_dim" />
             </LinearLayout>
             </LinearLayout>
+        </LinearLayout>
+
+        <!-- Bawah: tombol mulai rekam + daftar hasil -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="horizontal">
 
             <androidx.appcompat.widget.AppCompatButton
                 android:id="@+id/btnRecord"
-                android:layout_width="match_parent"
-                android:layout_height="56dp"
-                android:layout_marginTop="14dp"
+                android:layout_width="0dp"
+                android:layout_height="52dp"
+                android:layout_marginEnd="8dp"
+                android:layout_weight="1"
                 android:background="@drawable/btn_gold"
                 android:letterSpacing="0.1"
                 android:text="MULAI REKAM"
                 android:textColor="@color/ard_black"
-                android:textSize="16sp"
+                android:textSize="15sp"
                 android:textStyle="bold" />
 
             <androidx.appcompat.widget.AppCompatButton
                 android:id="@+id/btnList"
-                android:layout_width="match_parent"
-                android:layout_height="48dp"
-                android:layout_marginTop="10dp"
+                android:layout_width="0dp"
+                android:layout_height="52dp"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
                 android:background="@drawable/btn_outline_gold"
                 android:text="DAFTAR HASIL REKAMAN"
                 android:textColor="@color/ard_gold"

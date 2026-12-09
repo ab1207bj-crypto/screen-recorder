@@ -31,12 +31,23 @@
         android:contentDescription="ABIPRAYA"
         android:src="@drawable/logo_abipraya" />
 
+    <!-- Slogan -->
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:letterSpacing="0.3"
+        android:text="Record &amp; Scan"
+        android:textColor="@color/ard_gold_light"
+        android:textSize="13sp"
+        android:textStyle="bold" />
+
     <!-- Thumbnail video hasil rekaman -->
     <FrameLayout
         android:id="@+id/thumbCard"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_marginTop="28dp"
+        android:layout_marginTop="22dp"
         android:layout_weight="1"
         android:background="@drawable/bg_thumb"
         android:clickable="true"
@@ -127,12 +138,16 @@
                 android:tint="@color/ard_gold" />
 
             <TextView
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
+                android:autoSizeMaxTextSize="11sp"
+                android:autoSizeMinTextSize="8sp"
+                android:autoSizeTextType="uniform"
+                android:gravity="center"
+                android:maxLines="1"
                 android:text="Audio"
-                android:textColor="@color/ard_cream_dim"
-                android:textSize="11sp" />
+                android:textColor="@color/ard_cream_dim" />
         </LinearLayout>
 
         <LinearLayout
@@ -153,12 +168,16 @@
                 android:tint="@color/ard_gold" />
 
             <TextView
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
+                android:autoSizeMaxTextSize="11sp"
+                android:autoSizeMinTextSize="8sp"
+                android:autoSizeTextType="uniform"
+                android:gravity="center"
+                android:maxLines="1"
                 android:text="Pindai"
-                android:textColor="@color/ard_cream_dim"
-                android:textSize="11sp" />
+                android:textColor="@color/ard_cream_dim" />
         </LinearLayout>
 
         <LinearLayout
@@ -179,12 +198,16 @@
                 android:tint="@color/ard_gold" />
 
             <TextView
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
+                android:autoSizeMaxTextSize="11sp"
+                android:autoSizeMinTextSize="8sp"
+                android:autoSizeTextType="uniform"
+                android:gravity="center"
+                android:maxLines="1"
                 android:text="Pengaturan"
-                android:textColor="@color/ard_cream_dim"
-                android:textSize="11sp" />
+                android:textColor="@color/ard_cream_dim" />
         </LinearLayout>
 
         <LinearLayout
@@ -205,12 +228,16 @@
                 android:tint="@color/ard_gold" />
 
             <TextView
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
+                android:autoSizeMaxTextSize="11sp"
+                android:autoSizeMinTextSize="8sp"
+                android:autoSizeTextType="uniform"
+                android:gravity="center"
+                android:maxLines="1"
                 android:text="Bagikan"
-                android:textColor="@color/ard_cream_dim"
-                android:textSize="11sp" />
+                android:textColor="@color/ard_cream_dim" />
         </LinearLayout>
 
         <LinearLayout
@@ -231,12 +258,16 @@
                 android:tint="@color/ard_gold" />
 
             <TextView
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
+                android:autoSizeMaxTextSize="11sp"
+                android:autoSizeMinTextSize="8sp"
+                android:autoSizeTextType="uniform"
+                android:gravity="center"
+                android:maxLines="1"
                 android:text="Keluar"
-                android:textColor="@color/ard_cream_dim"
-                android:textSize="11sp" />
+                android:textColor="@color/ard_cream_dim" />
         </LinearLayout>
     </LinearLayout>
 
