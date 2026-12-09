@@ -6,6 +6,10 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.pdf.PdfRenderer
+import android.provider.MediaStore
+import android.content.res.ColorStateList
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -78,8 +82,8 @@ class MainActivity : AppCompatActivity() {
 
         // Ketuk: bagikan rekaman terakhir. Tekan lama: pilih video lain dari galeri.
         binding.btnShare.setOnClickListener {
-            val last = lastVideoUri()
-            if (last != null) shareVideo(last) else pickVideoLauncher.launch("video/*")
+            val last = latest()
+            if (last != null) shareItem(last) else pickVideoLauncher.launch("video/*")
         }
         binding.btnShare.setOnLongClickListener {
             pickVideoLauncher.launch("video/*"); true
@@ -89,7 +93,7 @@ class MainActivity : AppCompatActivity() {
 
         // Ketuk thumbnail: putar video
         binding.thumbCard.setOnClickListener {
-            lastVideoUri()?.let { playVideo(it) }
+            latest()?.let { openItem(it) }
         }
     }
 
@@ -168,11 +172,43 @@ class MainActivity : AppCompatActivity() {
         refreshThumbnail()
     }
 
-    /** Tampilkan thumbnail rekaman terakhir (atau teks kosong jika belum ada). */
+    private enum class Type(val label: String) { VIDEO("Video"), AUDIO("Audio"), SCAN("Pindai") }
+
+    private class Last(val uri: Uri, val type: Type, val name: String, val date: Long)
+
+    /** Hasil terbaru di antara video layar, audio, dan pindaian dokumen (yang masih ada di HP). */
+    private fun latest(): Last? {
+        val candidates = listOf(
+            Triple(ScreenRecordService.KEY_LAST_URI, ScreenRecordService.KEY_LAST_NAME, Type.VIDEO),
+            Triple(AudioRecordService.KEY_LAST_URI, AudioRecordService.KEY_LAST_NAME, Type.AUDIO),
+            Triple(ScanActivity.KEY_LAST_SCAN_URI, ScanActivity.KEY_LAST_SCAN_NAME, Type.SCAN)
+        )
+        var best: Last? = null
+        for ((uriKey, nameKey, type) in candidates) {
+            val str = prefs.getString(uriKey, null) ?: continue
+            val uri = Uri.parse(str)
+            try {
+                contentResolver.query(
+                    uri, arrayOf(MediaStore.MediaColumns.DATE_ADDED, MediaStore.MediaColumns.DISPLAY_NAME),
+                    null, null, null
+                )?.use { c ->
+                    if (c.moveToFirst()) {
+                        val date = c.getLong(0)
+                        val name = c.getString(1) ?: prefs.getString(nameKey, "").orEmpty()
+                        if (best == null || date >= best!!.date) best = Last(uri, type, name, date)
+                    }
+                }
+            } catch (_: Exception) { /* file sudah dihapus */ }
+        }
+        return best
+    }
+
+    /** Tampilkan hasil terakhir (video / audio / pindaian), atau teks kosong jika belum ada. */
     private fun refreshThumbnail() {
-        val uri = lastVideoUri()
-        if (uri == null) {
+        val item = latest()
+        if (item == null) {
             shownThumbUri = null
+            resetThumb()
             binding.imgThumb.setImageDrawable(null)
             binding.imgPlay.visibility = View.GONE
             binding.tvEmpty.visibility = View.VISIBLE
@@ -180,40 +216,94 @@ class MainActivity : AppCompatActivity() {
             return
         }
         binding.tvEmpty.visibility = View.GONE
-        binding.tvLastVideo.text = prefs.getString(ScreenRecordService.KEY_LAST_NAME, "")
+        binding.tvLastVideo.text = "${item.type.label} · ${item.name}"
 
-        val key = uri.toString()
-        if (key == shownThumbUri) {
-            binding.imgPlay.visibility = View.VISIBLE
-            return
-        }
+        val key = item.uri.toString()
+        if (key == shownThumbUri) return
         shownThumbUri = key
-        Thread {
-            val bmp: Bitmap? = try {
-                contentResolver.loadThumbnail(uri, Size(1080, 1080), null)
-            } catch (e: Exception) {
-                null
+        resetThumb()
+        when (item.type) {
+            Type.AUDIO -> {
+                val pad = (56 * resources.displayMetrics.density).toInt()
+                binding.imgThumb.setPadding(pad, pad, pad, pad)
+                binding.imgThumb.imageTintList = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.ard_gold))
+                binding.imgThumb.setImageResource(R.drawable.ic_mic)
+                binding.imgPlay.visibility = View.GONE
             }
+            Type.VIDEO -> {
+                binding.imgThumb.setImageDrawable(null)
+                binding.imgPlay.visibility = View.GONE
+                loadAsync(key) {
+                    try { contentResolver.loadThumbnail(item.uri, Size(1080, 1080), null) } catch (e: Exception) { null }
+                }
+            }
+            Type.SCAN -> {
+                binding.imgThumb.setImageDrawable(null)
+                binding.imgPlay.visibility = View.GONE
+                loadAsync(key) { renderPdfFirstPage(item.uri) }
+            }
+        }
+    }
+
+    private fun resetThumb() {
+        binding.imgThumb.setPadding(0, 0, 0, 0)
+        binding.imgThumb.imageTintList = null
+    }
+
+    private fun loadAsync(key: String, producer: () -> Bitmap?) {
+        Thread {
+            val bmp = producer()
             runOnUiThread {
                 if (isDestroyed || shownThumbUri != key) return@runOnUiThread
                 if (bmp != null) binding.imgThumb.setImageBitmap(bmp)
-                else binding.imgThumb.setImageResource(android.R.color.transparent)
-                binding.imgPlay.visibility = View.VISIBLE
+                // Video: tampilkan tombol putar di atas thumbnail
+                if (key == latest()?.uri?.toString() && latest()?.type == Type.VIDEO) binding.imgPlay.visibility = View.VISIBLE
             }
         }.start()
     }
 
+    private fun renderPdfFirstPage(uri: Uri): Bitmap? = try {
+        contentResolver.openFileDescriptor(uri, "r")?.use { pfd ->
+            PdfRenderer(pfd).use { r ->
+                r.openPage(0).use { page ->
+                    val sc = 1080f / maxOf(page.width, page.height)
+                    val bmp = Bitmap.createBitmap(
+                        (page.width * sc).toInt().coerceAtLeast(1), (page.height * sc).toInt().coerceAtLeast(1),
+                        Bitmap.Config.ARGB_8888
+                    )
+                    bmp.eraseColor(Color.WHITE)
+                    page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                    bmp
+                }
+            }
+        }
+    } catch (e: Exception) { null }
+
     // ---------- Putar & bagikan ----------
 
-    /** URI rekaman terakhir, atau null jika belum ada / sudah dihapus. */
-    private fun lastVideoUri(): Uri? {
-        val str = prefs.getString(ScreenRecordService.KEY_LAST_URI, null) ?: return null
-        val uri = Uri.parse(str)
-        return try {
-            contentResolver.openFileDescriptor(uri, "r")?.use { uri }
-        } catch (e: Exception) {
-            null // file sudah dihapus dari galeri
+    private fun openItem(item: Last) {
+        val mime = when (item.type) {
+            Type.VIDEO -> contentResolver.getType(item.uri) ?: "video/*"
+            Type.AUDIO -> contentResolver.getType(item.uri) ?: "audio/*"
+            Type.SCAN -> "application/pdf"
         }
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(item.uri, mime)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            })
+        } catch (e: ActivityNotFoundException) {
+            Toast.makeText(this, "Tidak ada aplikasi untuk membuka file ini", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun shareItem(item: Last) {
+        startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+            type = contentResolver.getType(item.uri) ?: "*/*"
+            putExtra(Intent.EXTRA_STREAM, item.uri)
+            putExtra(Intent.EXTRA_TEXT, "Dibuat dengan ARD Recorder")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }, "Bagikan lewat"))
     }
 
     private fun playVideo(uri: Uri) {
