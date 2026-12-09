@@ -9,6 +9,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.media.AudioFormat
 import android.media.MediaRecorder
 import android.net.Uri
 import android.os.Bundle
@@ -89,6 +90,7 @@ class AudioRecordService : Service() {
         @Volatile private var accumulated = 0L
         @Volatile private var segmentStart = 0L
         @Volatile private var recorderRef: MediaRecorder? = null
+        @Volatile private var combinedRef: CombinedRecorder? = null
 
         fun addListener(l: () -> Unit) { listeners += l }
         fun removeListener(l: () -> Unit) { listeners -= l }
@@ -103,7 +105,7 @@ class AudioRecordService : Service() {
         }
 
         /** Level suara terkini (0..32767) untuk indikator. */
-        fun level(): Int = try { recorderRef?.maxAmplitude ?: 0 } catch (e: Exception) { 0 }
+        fun level(): Int = try { combinedRef?.peak ?: recorderRef?.maxAmplitude ?: 0 } catch (e: Exception) { 0 }
 
         fun start(context: Context) {
             ContextCompat.startForegroundService(
@@ -117,6 +119,8 @@ class AudioRecordService : Service() {
     }
 
     private var recorder: MediaRecorder? = null
+    private var combined: CombinedRecorder? = null
+    private var silentFailures = 0
     private var pfd: ParcelFileDescriptor? = null
     private var audioUri: Uri? = null
     private var audioName: String? = null
@@ -188,8 +192,17 @@ class AudioRecordService : Service() {
                 } ?: contentResolver.insert(
                     MediaStore.Audio.Media.getContentUri(StorageHelper.PRIMARY), values
                 ) ?: throw IllegalStateException("Gagal membuat file audio")
-                pfd = contentResolver.openFileDescriptor(audioUri!!, "w")
-
+                // Audio + teks bersamaan (Android 13+): satu mikrofon dipakai bersama lewat pipa
+                val combine = transcribe && Build.VERSION.SDK_INT >= 33
+                pfd = contentResolver.openFileDescriptor(audioUri!!, if (combine) "rw" else "w")
+                if (transcribe && !combine) {
+                    toast("Android 12 ke bawah: teks bersamaan dengan audio mungkin tidak berjalan. " +
+                            "Jika teks kosong, matikan \"Simpan file audio\".")
+                }
+                if (combine) {
+                    combined = CombinedRecorder(pfd!!.fileDescriptor).also { it.start() }
+                    combinedRef = combined
+                } else
                 recorder = (if (Build.VERSION.SDK_INT >= 31) MediaRecorder(this)
                 else @Suppress("DEPRECATION") MediaRecorder()).apply {
                     setAudioSource(MediaRecorder.AudioSource.MIC)
@@ -230,6 +243,7 @@ class AudioRecordService : Service() {
 
         override fun onPartialResults(partialResults: Bundle?) {
             consecutiveFailures = 0
+            silentFailures = 0
             partialText = partialResults
                 ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
         }
@@ -238,12 +252,24 @@ class AudioRecordService : Service() {
             consecutiveFailures = 0
             val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
             partialText = ""
-            if (text.isNotBlank()) transcript = listOf(transcript, text.trim()).filter { it.isNotEmpty() }.joinToString(" ")
+            silentFailures = 0
+            if (text.isNotBlank()) appendTranscript(text)
             scheduleRestart(50)
         }
 
         override fun onError(error: Int) {
             partialText = ""
+            val c = combined
+            if (c != null && c.consumeLoud() &&
+                (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT ||
+                        error == SpeechRecognizer.ERROR_AUDIO)) {
+                silentFailures++
+                if (silentFailures >= 4) {
+                    sttFatal("Pengenal suara di HP ini tidak menerima suara bersama perekaman audio. " +
+                            "Audio tetap direkam. Untuk teks, matikan \"Simpan file audio\".")
+                    return
+                }
+            }
             when (error) {
                 // Diam sebentar / tidak ada ucapan: wajar, dengarkan lagi
                 SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT,
@@ -277,12 +303,21 @@ class AudioRecordService : Service() {
         }
     }
 
+    /** Tambahkan satu potongan ucapan ke teks, lengkap dengan tanda baca. */
+    private fun appendTranscript(raw: String) {
+        val formatted = Punctuator.format(raw, sttLanguage)
+        if (formatted.isBlank()) return
+        val sep = if (transcript.endsWith("\n") || transcript.isEmpty()) "" else " "
+        transcript = transcript + sep + formatted
+    }
+
     private fun startRecognition(language: String) {
         sttLanguage = if (language == LANG_SYSTEM) Locale.getDefault().toLanguageTag() else language
         transcript = ""
         partialText = ""
         sttMessage = null
         consecutiveFailures = 0
+        silentFailures = 0
         sttRunning = true
         createRecognizerAndListen()
     }
@@ -300,6 +335,18 @@ class AudioRecordService : Service() {
                         putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                         putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
                         putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName)
+                        if (Build.VERSION.SDK_INT >= 33) {
+                            // Minta tanda baca otomatis (jika didukung pengenal suara)
+                            putExtra(RecognizerIntent.EXTRA_ENABLE_FORMATTING, RecognizerIntent.FORMATTING_OPTIMIZE_QUALITY)
+                            putExtra(RecognizerIntent.EXTRA_HIDE_PARTIAL_TRAILING_PUNCTUATION, true)
+                            // Suara dari mikrofon kita sendiri (lewat pipa), bukan dari mikrofon kedua
+                            combined?.let { c ->
+                                putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, c.openRecognizerSource())
+                                putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1)
+                                putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
+                                putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_SAMPLING_RATE, CombinedRecorder.RATE)
+                            }
+                        }
                     }
                 )
             }
@@ -319,13 +366,14 @@ class AudioRecordService : Service() {
         try { recognizer?.cancel() } catch (_: Exception) {}
         try { recognizer?.destroy() } catch (_: Exception) {}
         recognizer = null
+        combined?.closeRecognizerSource()
     }
 
     /** Hentikan teks, simpan sisa ucapan yang belum final. */
     private fun stopRecognition() {
         mainHandler.removeCallbacks(restartRunnable)
         if (partialText.isNotBlank()) {
-            transcript = listOf(transcript, partialText.trim()).filter { it.isNotEmpty() }.joinToString(" ")
+            appendTranscript(partialText)
             partialText = ""
         }
         destroyRecognizer()
@@ -344,6 +392,7 @@ class AudioRecordService : Service() {
         if (!isRecording || isPaused) return
         try {
             recorder?.pause()
+            combined?.paused = true
             if (sttRunning) { stopRecognitionKeepRunning() }
             accumulated += SystemClock.elapsedRealtime() - segmentStart
             isPaused = true
@@ -357,7 +406,7 @@ class AudioRecordService : Service() {
     private fun stopRecognitionKeepRunning() {
         mainHandler.removeCallbacks(restartRunnable)
         if (partialText.isNotBlank()) {
-            transcript = listOf(transcript, partialText.trim()).filter { it.isNotEmpty() }.joinToString(" ")
+            appendTranscript(partialText)
             partialText = ""
         }
         destroyRecognizer()
@@ -367,6 +416,7 @@ class AudioRecordService : Service() {
         if (!isRecording || !isPaused) return
         try {
             recorder?.resume()
+            combined?.paused = false
             segmentStart = SystemClock.elapsedRealtime()
             isPaused = false
             if (sttRunning) scheduleRestart(100)
@@ -377,7 +427,7 @@ class AudioRecordService : Service() {
     }
 
     private fun stopRecording() {
-        if (!isRecording && recorder == null) {
+        if (!isRecording && recorder == null && combined == null) {
             stopRecognition()
             deleteUnfinished()
             stopForegroundCompat(); stopSelf(); return
@@ -386,6 +436,11 @@ class AudioRecordService : Service() {
         stopRecognition()   // ambil sisa ucapan terakhir
 
         var ok = wasRecording
+        if (combined != null) {
+            ok = combined!!.stop() && ok
+            combined = null
+            combinedRef = null
+        }
         if (recorder != null) {
             try { recorder?.stop() } catch (e: Exception) { ok = false; Log.w(TAG, "stop() gagal", e) }
             try { recorder?.release() } catch (_: Exception) {}

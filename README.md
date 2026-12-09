@@ -12,6 +12,7 @@
 - Rekam layar HP dalam MP4 H.264, 30 fps
 - Rekam suara mikrofon (bisa dinyalakan atau dimatikan)
 - **Perekam audio** (suara mikrofon, format M4A/AAC): jeda/lanjut, indikator level suara, tetap merekam saat layar mati, bisa diputar, dibagikan, dan ikut diunggah ke Google Drive
+- **Pindai dokumen** (ML Kit Document Scanner): deteksi tepi otomatis, banyak halaman, simpan PDF (`Documents/ARD Recorder`) dan foto (`Pictures/ARD Recorder`), pilihan kualitas (Tinggi/Sedang/Rendah), pilihan **kualitas** (Hemat/Standar/Tinggi), **gabungkan** halaman ke pindaian terakhir atau gabungkan beberapa PDF/foto jadi satu PDF, OCR teks opsional, bagikan, dan unggah ke Drive
 - **Suara ke teks** saat merekam audio (Indonesia, English, atau bahasa HP): teks tampil langsung, bisa disalin, dibagikan, dan disimpan sebagai `.txt` di `Documents/ARD Recorder`. Ada mode **teks saja** tanpa file audio
 - Pilihan kualitas: **720p, 1080p, 2K, 4K** (otomatis turun jika HP tidak mendukung)
 - Pilihan orientasi rekaman: **otomatis**, **portrait**, atau **landscape**
@@ -65,13 +66,18 @@ Aplikasi hanya meminta scope `drive.file`: hanya bisa melihat dan mengubah file 
 
 ## 🗣️ Catatan suara ke teks
 - Memakai pengenal suara bawaan Android (aplikasi Google), biasanya butuh **internet**. Suara dikirim ke layanan Google untuk diubah menjadi teks.
-- Beberapa HP tidak bisa memakai mikrofon untuk dua hal sekaligus. Jika file audio hening saat teks aktif, matikan **Simpan juga file audio** (mode teks saja).
+- **Audio + teks bersamaan** (Android 13+): satu mikrofon direkam ke M4A dan suaranya diteruskan ke pengenal suara lewat `EXTRA_AUDIO_SOURCE`. Belum semua pengenal suara menghormati opsi ini; bila tidak, aplikasi memberi pesan dan audio tetap tersimpan. Alternatifnya matikan **Simpan juga file audio** (mode teks saja). Di Android 12 ke bawah, keduanya sekaligus mungkin tidak jalan.
+- **Tanda baca otomatis**: meminta pemformatan dari pengenal suara (Android 13+), lalu melengkapi dengan aturan sederhana (huruf kapital, titik, tanda tanya, koma sebelum "tetapi/namun"). Perintah suara: "koma", "tanda tanya", "tanda seru", "titik dua", "titik koma", "baris baru", "titik" (di akhir kalimat). Hasilnya heuristik, bukan sempurna.
 
 ## 🗂️ Struktur
 ```
 app/src/main/java/id/abipraya/ardrecorder/
 ├── MainActivity.kt            # Halaman depan: thumbnail, Pengaturan/Bagikan/Keluar, Mulai Rekam
 ├── AudioRecorderActivity.kt   # Halaman perekam audio
+├── CombinedRecorder.kt        # Satu mikrofon -> file M4A + pipa ke pengenal suara
+├── Punctuator.kt              # Tanda baca otomatis untuk teks
+├── PdfWriter.kt               # Penulis PDF dari halaman JPEG (kontrol kualitas)
+├── ScanActivity.kt            # Pindai dokumen (PDF/foto/OCR)
 ├── AudioRecordService.kt      # Foreground service perekam audio (MediaRecorder, M4A) + suara ke teks (SpeechRecognizer)
 ├── SettingsActivity.kt        # Pengaturan: suara, mode layar, tombol melayang, penyimpanan, Drive
 ├── ScreenRecordService.kt     # Foreground service: MediaProjection + MediaRecorder

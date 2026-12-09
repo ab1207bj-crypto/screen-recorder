@@ -64,6 +64,10 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent(this, AudioRecorderActivity::class.java))
         }
 
+        binding.btnScan.setOnClickListener {
+            startActivity(Intent(this, ScanActivity::class.java))
+        }
+
         binding.btnSettings.setOnClickListener {
             startActivity(Intent(this, SettingsActivity::class.java))
         }

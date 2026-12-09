@@ -150,6 +150,32 @@
                 android:orientation="vertical">
 
                 <ImageButton
+                    android:id="@+id/btnScan"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:background="@drawable/bg_icon_btn"
+                    android:contentDescription="Pindai dokumen"
+                    android:padding="12dp"
+                    android:src="@drawable/ic_scan"
+                    android:tint="@color/ard_gold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="Pindai"
+                    android:textColor="@color/ard_cream_dim"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <ImageButton
                     android:id="@+id/btnSettings"
                     android:layout_width="48dp"
                     android:layout_height="48dp"

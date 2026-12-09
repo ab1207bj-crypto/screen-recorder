@@ -191,7 +191,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="Butuh internet dan aplikasi Google. Jika file audio hening saat teks aktif, matikan &quot;Simpan juga file audio&quot; (mode teks saja)."
+                    android:text="Butuh internet dan aplikasi Google. Audio + teks bersamaan berjalan di Android 13 ke atas. Jika teks tidak muncul saat audio juga disimpan, matikan &quot;Simpan juga file audio&quot; (mode teks saja). Tanda baca ditambahkan otomatis; ucapkan &quot;koma&quot;, &quot;tanda tanya&quot;, &quot;titik dua&quot;, &quot;baris baru&quot; untuk menyisipkannya."
                     android:textColor="@color/ard_cream_dim"
                     android:textSize="12sp" />
             </LinearLayout>
