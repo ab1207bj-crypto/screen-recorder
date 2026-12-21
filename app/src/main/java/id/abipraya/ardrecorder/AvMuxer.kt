@@ -21,7 +21,7 @@ object AvMuxer {
     }
 
     /** @param audio boleh null/tidak ada: hasil = video saja. */
-    fun mux(video: File, audio: File?, out: FileDescriptor): Boolean {
+    fun mux(video: File, audio: File?, out: FileDescriptor, onPercent: ((Int) -> Unit)? = null): Boolean {
         val vEx = MediaExtractor()
         var aEx: MediaExtractor? = null
         var muxer: MediaMuxer? = null
@@ -42,6 +42,8 @@ object AvMuxer {
             val at = if (aEx != null) muxer.addTrack(aEx.getTrackFormat(ai)) else -1
             muxer.start(); started = true
 
+            val durUs = try { vEx.getTrackFormat(vi).getLong(MediaFormat.KEY_DURATION) } catch (_: Exception) { 0L }
+            var lastPct = -1
             val buf = ByteBuffer.allocate(8 * 1024 * 1024)
             val info = MediaCodec.BufferInfo()
             var vDone = false
@@ -60,6 +62,10 @@ object AvMuxer {
                 info.set(0, size, ex.sampleTime,
                     if (ex.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0)
                 muxer.writeSampleData(if (useVideo) vt else at, buf, info)
+                if (durUs > 0 && onPercent != null) {
+                    val pct = (info.presentationTimeUs * 100 / durUs).toInt().coerceIn(0, 99)
+                    if (pct != lastPct) { lastPct = pct; onPercent(pct) }
+                }
                 ex.advance()
             }
             return true

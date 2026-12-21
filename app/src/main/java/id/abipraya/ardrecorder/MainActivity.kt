@@ -113,6 +113,15 @@ class MainActivity : AppCompatActivity() {
 
     private val storageTick = object : Runnable {
         override fun run() {
+            val sp = ScreenRecordService.savingPercent
+            if (sp >= 0) {
+                binding.storageBar.progress = sp * 10
+                binding.tvStorage.text = "Menyimpan video… $sp%\nTunggu sampai selesai sebelum memutar"
+                binding.btnRecord.isEnabled = false
+                binding.root.postDelayed(this, 500)
+                return
+            }
+            binding.btnRecord.isEnabled = true
             // Saat merekam, jangan menyentuh MediaStore/berkas (hindari mengganggu penulisan video)
             if (ScreenRecordService.isRecording) {
                 binding.tvStorage.text = "Sedang merekam…"

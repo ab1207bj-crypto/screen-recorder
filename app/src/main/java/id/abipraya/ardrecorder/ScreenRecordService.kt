@@ -84,6 +84,9 @@ class ScreenRecordService : Service() {
         }
 
         private val mainHandler = Handler(Looper.getMainLooper())
+
+        /** Progres menggabung/menyimpan setelah berhenti: -1 = tidak sedang menyimpan, 0..99 = persen. */
+        @Volatile var savingPercent: Int = -1
         private val listeners = mutableSetOf<(Boolean) -> Unit>()
 
         /** Status rekam. Perubahan dikabarkan ke UI & tombol melayang. */
@@ -415,14 +418,44 @@ class ScreenRecordService : Service() {
         if (tv != null && outPfd != null) {
             // Gabungkan video + suara internal di thread terpisah, lalu selesaikan
             val finalOk = ok
+            // Jaga CPU tetap hidup selama menggabung (file besar butuh waktu)
+            val wl = try {
+                (getSystemService(POWER_SERVICE) as android.os.PowerManager)
+                    .newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "ard:save")
+                    .also { it.acquire(60 * 60 * 1000L) }
+            } catch (_: Exception) { null }
+            savingPercent = 0
+            // Notifikasi diperbarui dari thread utama, bukan dari thread penggabung
+            val notifTick = object : Runnable {
+                override fun run() {
+                    val p = savingPercent
+                    if (p >= 0) {
+                        try {
+                            val n = NotificationCompat.Builder(this@ScreenRecordService, CHANNEL_ID)
+                                .setContentTitle("Menyimpan video… $p%")
+                                .setContentText("Jangan tutup aplikasi sampai selesai")
+                                .setSmallIcon(android.R.drawable.stat_sys_upload)
+                                .setProgress(100, p, false)
+                                .setOngoing(true).setOnlyAlertOnce(true).build()
+                            getSystemService(NotificationManager::class.java).notify(NOTIF_ID, n)
+                        } catch (_: Exception) {}
+                        mainHandler.postDelayed(this, 1000)
+                    }
+                }
+            }
+            mainHandler.post(notifTick)
             Thread {
                 var merged = false
                 if (finalOk) {
-                    merged = AvMuxer.mux(tv, if (audioOk) ta else null, outPfd.fileDescriptor)
+                    merged = AvMuxer.mux(tv, if (audioOk) ta else null, outPfd.fileDescriptor) { savingPercent = it }
                 }
                 try { outPfd.close() } catch (_: Exception) {}
                 tv.delete(); ta?.delete()
-                mainHandler.post { finishSaving(merged); stopForegroundCompat(); stopSelf() }
+                try { wl?.release() } catch (_: Exception) {}
+                mainHandler.post {
+                    savingPercent = -1
+                    finishSaving(merged); stopForegroundCompat(); stopSelf()
+                }
             }.start()
             return
         }
