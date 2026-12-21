@@ -44,7 +44,7 @@ object AvMuxer {
 
             val durUs = try { vEx.getTrackFormat(vi).getLong(MediaFormat.KEY_DURATION) } catch (_: Exception) { 0L }
             var lastPct = -1
-            val buf = ByteBuffer.allocate(8 * 1024 * 1024)
+            val buf = ByteBuffer.allocateDirect(8 * 1024 * 1024)   // direct: tanpa salinan 8 MB tiap sampel
             val info = MediaCodec.BufferInfo()
             var vDone = false
             var aDone = aEx == null
