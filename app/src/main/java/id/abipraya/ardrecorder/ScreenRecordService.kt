@@ -84,6 +84,10 @@ class ScreenRecordService : Service() {
         }
 
         private val mainHandler = Handler(Looper.getMainLooper())
+
+        /** Progres penyimpanan setelah berhenti merekam: -1 = tidak sedang menyimpan, 0..100 = persen. */
+        @Volatile var savingPercent: Int = -1
+            private set
         private val listeners = mutableSetOf<(Boolean) -> Unit>()
 
         /** Status rekam. Perubahan dikabarkan ke UI & tombol melayang. */
@@ -388,6 +392,7 @@ class ScreenRecordService : Service() {
         }
         val wasRecording = isRecording
         isRecording = false
+        if (wasRecording) setSaving(0)
 
         var ok = wasRecording && recorder != null
         try { recorder?.stop() } catch (e: Exception) { ok = false; Log.w(TAG, "stop() gagal", e) }
@@ -409,19 +414,37 @@ class ScreenRecordService : Service() {
             Thread {
                 var merged = false
                 if (finalOk) {
-                    merged = AvMuxer.mux(tv, if (audioOk) ta else null, outPfd.fileDescriptor)
+                    merged = AvMuxer.mux(tv, if (audioOk) ta else null, outPfd.fileDescriptor) { setSaving(it) }
                 }
                 try { outPfd.close() } catch (_: Exception) {}
                 tv.delete(); ta?.delete()
-                mainHandler.post { finishSaving(merged); stopForegroundCompat(); stopSelf() }
+                mainHandler.post { setSaving(100); finishSaving(merged); setSaving(-1); stopForegroundCompat(); stopSelf() }
             }.start()
             return
         }
         try { outPfd?.close() } catch (_: Exception) {}
+        setSaving(100)
         finishSaving(ok)
+        setSaving(-1)
 
         stopForegroundCompat()
         stopSelf()
+    }
+
+    private fun setSaving(p: Int) {
+        savingPercent = p
+        if (p < 0) return
+        try {
+            val n = NotificationCompat.Builder(this, CHANNEL_ID)
+                .setContentTitle("Menyimpan video… $p%")
+                .setContentText("Jangan tutup aplikasi sampai selesai")
+                .setSmallIcon(android.R.drawable.stat_sys_upload)
+                .setProgress(100, p, false)
+                .setOngoing(true)
+                .setOnlyAlertOnce(true)
+                .build()
+            getSystemService(NotificationManager::class.java).notify(NOTIF_ID, n)
+        } catch (_: Exception) {}
     }
 
     private fun finishSaving(ok: Boolean) {

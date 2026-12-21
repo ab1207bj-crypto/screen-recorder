@@ -113,8 +113,17 @@ class MainActivity : AppCompatActivity() {
 
     private val storageTick = object : Runnable {
         override fun run() {
-            refreshStorage()
-            if (ScreenRecordService.isRecording) binding.root.postDelayed(this, 2000)
+            val sp = ScreenRecordService.savingPercent
+            if (sp >= 0) {
+                binding.storageBar.progress = sp * 10
+                binding.tvStorage.text = "Menyimpan video… $sp%\nJangan tutup aplikasi sampai selesai"
+                binding.btnRecord.isEnabled = false
+                binding.root.postDelayed(this, 300)
+            } else {
+                binding.btnRecord.isEnabled = true
+                refreshStorage()
+                if (ScreenRecordService.isRecording) binding.root.postDelayed(this, 2000)
+            }
         }
     }
 
