@@ -21,11 +21,13 @@ object AvMuxer {
     }
 
     /** @param audio boleh null/tidak ada: hasil = video saja. */
-    fun mux(video: File, audio: File?, out: FileDescriptor, onProgress: ((Int) -> Unit)? = null): Boolean {
+    fun mux(video: File, audio: File?, out: File, onProgress: ((Int) -> Unit)? = null): Boolean {
         val vEx = MediaExtractor()
         var aEx: MediaExtractor? = null
         var muxer: MediaMuxer? = null
         var started = false
+        var ok = false
+        var vCount = 0
         try {
             vEx.setDataSource(video.absolutePath)
             val vi = firstTrack(vEx, "video/")
@@ -37,7 +39,7 @@ object AvMuxer {
                 ai = firstTrack(aEx, "audio/")
                 if (ai >= 0) aEx.selectTrack(ai) else { aEx.release(); aEx = null }
             }
-            muxer = MediaMuxer(out, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+            muxer = MediaMuxer(out.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
             val vt = muxer.addTrack(vEx.getTrackFormat(vi))
             val at = if (aEx != null) muxer.addTrack(aEx.getTrackFormat(ai)) else -1
             muxer.start(); started = true
@@ -62,21 +64,33 @@ object AvMuxer {
                 info.set(0, size, ex.sampleTime,
                     if (ex.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0)
                 muxer.writeSampleData(if (useVideo) vt else at, buf, info)
+                if (useVideo) vCount++
                 if (durUs > 0 && onProgress != null) {
                     val pct = (info.presentationTimeUs * 100 / durUs).toInt().coerceIn(0, 99)
                     if (pct != lastPct) { lastPct = pct; onProgress(pct) }
                 }
                 ex.advance()
             }
-            return true
+            ok = vCount > 0
         } catch (e: Exception) {
             Log.e(TAG, "Gagal menggabung audio dan video", e)
-            return false
+            ok = false
         } finally {
-            try { if (started) muxer?.stop() } catch (_: Exception) {}
+            try { if (started) muxer?.stop() } catch (e: Exception) { Log.e(TAG, "stop muxer gagal", e); ok = false }
             try { muxer?.release() } catch (_: Exception) {}
             try { vEx.release() } catch (_: Exception) {}
             try { aEx?.release() } catch (_: Exception) {}
         }
+        if (ok) ok = verify(out)
+        return ok
+    }
+
+    /** Pastikan file hasil bisa dibaca ulang dan punya jalur video. */
+    private fun verify(f: File): Boolean {
+        val ex = MediaExtractor()
+        return try {
+            ex.setDataSource(f.absolutePath)
+            firstTrack(ex, "video/") >= 0 && f.length() > 1024
+        } catch (e: Exception) { Log.e(TAG, "Verifikasi gagal", e); false } finally { ex.release() }
     }
 }

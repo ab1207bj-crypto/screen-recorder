@@ -330,7 +330,7 @@ class ScreenRecordService : Service() {
                     Toast.makeText(this, "Suara internal butuh Android 10+, memakai mikrofon", Toast.LENGTH_LONG).show()
                 }
             }
-            pfd = contentResolver.openFileDescriptor(videoUri!!, "rw")
+            pfd = contentResolver.openFileDescriptor(videoUri!!, if (useInternal) "rwt" else "w")
 
             recorder = (if (Build.VERSION.SDK_INT >= 31) MediaRecorder(this)
             else @Suppress("DEPRECATION") MediaRecorder()).apply {
@@ -414,7 +414,25 @@ class ScreenRecordService : Service() {
             Thread {
                 var merged = false
                 if (finalOk) {
-                    merged = AvMuxer.mux(tv, if (audioOk) ta else null, outPfd.fileDescriptor) { setSaving(it) }
+                    val outTmp = java.io.File(cacheDir, "ard_out_tmp.mp4").also { it.delete() }
+                    val muxOk = AvMuxer.mux(tv, if (audioOk) ta else null, outTmp) { setSaving(it) }
+                    val src = if (muxOk) outTmp else tv
+                    merged = try {
+                        val ch = java.io.FileOutputStream(outPfd.fileDescriptor).channel
+                        ch.truncate(0); ch.position(0)
+                        java.io.FileInputStream(src).use { ins ->
+                            val ic = ins.channel
+                            var pos = 0L
+                            val size = ic.size()
+                            while (pos < size) pos += ic.transferTo(pos, size - pos, ch)
+                        }
+                        ch.force(true)
+                        if (!muxOk) mainHandler.post {
+                            Toast.makeText(this, "Suara gagal digabung, video disimpan tanpa suara", Toast.LENGTH_LONG).show()
+                        }
+                        true
+                    } catch (e: Exception) { Log.e(TAG, "Menyalin hasil gagal", e); false }
+                    outTmp.delete()
                 }
                 try { outPfd.close() } catch (_: Exception) {}
                 tv.delete(); ta?.delete()
