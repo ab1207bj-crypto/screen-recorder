@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tombol ikon bulat: cincin emas + isi gelap mengilap -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_pressed="true">
+        <layer-list>
+            <item><shape android:shape="oval">
+                <gradient android:angle="270" android:startColor="#F6DF9B" android:endColor="#A87B2E" />
+            </shape></item>
+            <item android:left="2dp" android:top="2dp" android:right="2dp" android:bottom="2dp">
+                <shape android:shape="oval">
+                    <gradient android:angle="270" android:startColor="#7A5F2B" android:endColor="#3A2E17" />
+                </shape>
+            </item>
+        </layer-list>
+    </item>
+    <item>
+        <layer-list>
+            <item><shape android:shape="oval">
+                <gradient android:angle="270" android:startColor="#C9A257" android:endColor="#6B5326" />
+            </shape></item>
+            <item android:left="2dp" android:top="2dp" android:right="2dp" android:bottom="2dp">
+                <shape android:shape="oval">
+                    <gradient android:angle="270" android:startColor="#4A4540" android:endColor="#1C1A18" />
+                </shape>
+            </item>
+        </layer-list>
+    </item>
+</selector>

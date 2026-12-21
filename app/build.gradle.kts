@@ -3,12 +3,15 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+// GANTI dengan link produk Premium Anda di Lynk
+val premiumUrl = "https://lynk.id/GANTI-LINK-PREMIUM-ANDA"
+
 android {
     namespace = "id.abipraya.ardrecorder"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "id.abipraya.ardrecorder"
+        applicationId = "id.abipraya.ardrecorder"   // dasar; edisi Gratis menambah akhiran ".free"
         minSdk = 29          // Android 10+
         targetSdk = 35
         versionCode = 1
@@ -26,15 +29,56 @@ android {
         }
     }
 
-    buildTypes {
-        release { isMinifyEnabled = false }
+    // Kunci rilis (opsional): diisi lewat variabel lingkungan / GitHub Secrets. Tanpa itu, rilis ditandatangani kunci debug.
+    val releaseKeystore: String? = System.getenv("RELEASE_KEYSTORE")
+    if (releaseKeystore != null) {
+        signingConfigs {
+            create("release") {
+                storeFile = file(releaseKeystore)
+                storePassword = System.getenv("RELEASE_STORE_PASSWORD")
+                keyAlias = System.getenv("RELEASE_KEY_ALIAS")
+                keyPassword = System.getenv("RELEASE_KEY_PASSWORD")
+            }
+        }
     }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            signingConfig = if (releaseKeystore != null) signingConfigs.getByName("release")
+                            else signingConfigs.getByName("debug")
+        }
+    }
+
+    // Dua edisi: Gratis dan Premium (dapat dipasang bersamaan karena applicationId berbeda)
+    flavorDimensions += "edition"
+    productFlavors {
+        create("free") {
+            dimension = "edition"
+            applicationIdSuffix = ".free"
+            versionNameSuffix = "-free"
+            buildConfigField("boolean", "PREMIUM", "false")
+            buildConfigField("String", "PREMIUM_URL", "\"$premiumUrl\"")
+            resValue("string", "app_name", "ARD Recorder")
+        }
+        create("premium") {
+            dimension = "edition"
+            versionNameSuffix = "-premium"
+            buildConfigField("boolean", "PREMIUM", "true")
+            buildConfigField("String", "PREMIUM_URL", "\"$premiumUrl\"")
+            resValue("string", "app_name", "ARD Recorder Premium")
+        }
+    }
+    lint { checkReleaseBuilds = false }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
-    buildFeatures { viewBinding = true }
+    buildFeatures {
+        viewBinding = true
+        buildConfig = true
+    }
 }
 
 dependencies {
@@ -50,4 +94,8 @@ dependencies {
     implementation("com.google.mlkit:text-recognition:16.0.1")
     // QR code identitas pada hasil pindaian
     implementation("com.google.zxing:core:3.5.3")
+    // Perkecil video (transcode H.264)
+    implementation("androidx.media3:media3-transformer:1.5.1")
+    implementation("androidx.media3:media3-effect:1.5.1")
+    implementation("androidx.media3:media3-common:1.5.1")
 }

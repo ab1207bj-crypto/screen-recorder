@@ -42,6 +42,11 @@
             android:parentActivityName=".MainActivity" />
 
         <activity
+            android:name=".ConvertActivity"
+            android:exported="false"
+            android:parentActivityName=".MainActivity" />
+
+        <activity
             android:name=".RecordingsActivity"
             android:exported="false"
             android:parentActivityName=".MainActivity" />

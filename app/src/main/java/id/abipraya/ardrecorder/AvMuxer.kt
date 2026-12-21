@@ -1,0 +1,76 @@
+package id.abipraya.ardrecorder
+
+import android.media.MediaCodec
+import android.media.MediaExtractor
+import android.media.MediaFormat
+import android.media.MediaMuxer
+import android.util.Log
+import java.io.File
+import java.io.FileDescriptor
+import java.nio.ByteBuffer
+
+/** Menggabung file video (tanpa suara) dengan file audio M4A menjadi satu MP4, tanpa encode ulang. */
+object AvMuxer {
+    private const val TAG = "AvMuxer"
+
+    private fun firstTrack(ex: MediaExtractor, prefix: String): Int {
+        for (i in 0 until ex.trackCount) {
+            if (ex.getTrackFormat(i).getString(MediaFormat.KEY_MIME).orEmpty().startsWith(prefix)) return i
+        }
+        return -1
+    }
+
+    /** @param audio boleh null/tidak ada: hasil = video saja. */
+    fun mux(video: File, audio: File?, out: FileDescriptor): Boolean {
+        val vEx = MediaExtractor()
+        var aEx: MediaExtractor? = null
+        var muxer: MediaMuxer? = null
+        var started = false
+        try {
+            vEx.setDataSource(video.absolutePath)
+            val vi = firstTrack(vEx, "video/")
+            if (vi < 0) return false
+            vEx.selectTrack(vi)
+            var ai = -1
+            if (audio != null && audio.exists() && audio.length() > 0) {
+                aEx = MediaExtractor().also { it.setDataSource(audio.absolutePath) }
+                ai = firstTrack(aEx, "audio/")
+                if (ai >= 0) aEx.selectTrack(ai) else { aEx.release(); aEx = null }
+            }
+            muxer = MediaMuxer(out, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+            val vt = muxer.addTrack(vEx.getTrackFormat(vi))
+            val at = if (aEx != null) muxer.addTrack(aEx.getTrackFormat(ai)) else -1
+            muxer.start(); started = true
+
+            val buf = ByteBuffer.allocate(8 * 1024 * 1024)
+            val info = MediaCodec.BufferInfo()
+            var vDone = false
+            var aDone = aEx == null
+            while (!vDone || !aDone) {
+                val vTime = if (vDone) Long.MAX_VALUE else vEx.sampleTime.let { if (it < 0) Long.MAX_VALUE else it }
+                val aTime = if (aDone) Long.MAX_VALUE else aEx!!.sampleTime.let { if (it < 0) Long.MAX_VALUE else it }
+                if (vTime == Long.MAX_VALUE) vDone = true
+                if (aTime == Long.MAX_VALUE) aDone = true
+                if (vDone && aDone) break
+                val useVideo = !vDone && (aDone || vTime <= aTime)
+                val ex = if (useVideo) vEx else aEx!!
+                buf.clear()
+                val size = ex.readSampleData(buf, 0)
+                if (size < 0) { if (useVideo) vDone = true else aDone = true; continue }
+                info.set(0, size, ex.sampleTime,
+                    if (ex.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0)
+                muxer.writeSampleData(if (useVideo) vt else at, buf, info)
+                ex.advance()
+            }
+            return true
+        } catch (e: Exception) {
+            Log.e(TAG, "Gagal menggabung audio dan video", e)
+            return false
+        } finally {
+            try { if (started) muxer?.stop() } catch (_: Exception) {}
+            try { muxer?.release() } catch (_: Exception) {}
+            try { vEx.release() } catch (_: Exception) {}
+            try { aEx?.release() } catch (_: Exception) {}
+        }
+    }
+}

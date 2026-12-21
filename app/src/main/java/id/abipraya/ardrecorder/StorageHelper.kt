@@ -36,6 +36,7 @@ object StorageHelper {
 
     /** Volume pilihan pengguna; kembali ke memori internal jika kartu SD sudah dicabut. */
     fun resolve(ctx: Context): String {
+        if (!Edition.PREMIUM) return PRIMARY   // kartu SD: khusus Premium
         val saved = ctx.getSharedPreferences(ScreenRecordService.PREFS, Context.MODE_PRIVATE)
             .getString(KEY_VOLUME, PRIMARY) ?: PRIMARY
         return if (volumes(ctx).any { it.name == saved }) saved else PRIMARY

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tombol gelap berbingkai emas -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_pressed="true">
+        <layer-list>
+            <item><shape><corners android:radius="32dp" />
+                <gradient android:angle="270" android:startColor="#F6DF9B" android:endColor="#A87B2E" />
+            </shape></item>
+            <item android:left="2dp" android:top="2dp" android:right="2dp" android:bottom="2dp">
+                <shape><corners android:radius="30dp" />
+                    <gradient android:angle="270" android:startColor="#4A3C22" android:endColor="#2A2113" />
+                </shape>
+            </item>
+        </layer-list>
+    </item>
+    <item>
+        <layer-list>
+            <item><shape><corners android:radius="32dp" />
+                <gradient android:angle="270" android:startColor="#C9A257" android:endColor="#6B5326" />
+            </shape></item>
+            <item android:left="2dp" android:top="2dp" android:right="2dp" android:bottom="2dp">
+                <shape><corners android:radius="30dp" />
+                    <gradient android:angle="270" android:startColor="#34302B" android:endColor="#1B1917" />
+                </shape>
+            </item>
+        </layer-list>
+    </item>
+</selector>

@@ -76,7 +76,10 @@ class ScanActivity : AppCompatActivity() {
             if (!uris.isNullOrEmpty()) mergeFiles(uris)
         }
 
-    private fun qualityIndex() = prefs.getInt(KEY_QUALITY, 1).coerceIn(0, QUALITIES.lastIndex)
+    private fun qualityIndex(): Int {
+        val i = prefs.getInt(KEY_QUALITY, 1).coerceIn(0, QUALITIES.lastIndex)
+        return if (!Edition.PREMIUM && i == 2) 1 else i
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -85,24 +88,39 @@ class ScanActivity : AppCompatActivity() {
 
         binding.btnBack.setOnClickListener { finish() }
         binding.switchOcr.isChecked = prefs.getBoolean(KEY_OCR, false)
-        binding.switchOcr.setOnCheckedChangeListener { _, on -> prefs.edit().putBoolean(KEY_OCR, on).apply() }
+        binding.switchOcr.isChecked = binding.switchOcr.isChecked && Edition.PREMIUM
+        binding.switchOcr.setOnCheckedChangeListener { _, on ->
+            if (on && !Edition.PREMIUM) { binding.switchOcr.isChecked = false; Edition.showUpgrade(this, "OCR teks dokumen") }
+            else prefs.edit().putBoolean(KEY_OCR, on).apply()
+        }
         binding.btnScan.setOnClickListener { startScan() }
-        binding.switchQr.isChecked = prefs.getBoolean(KEY_QR, true)
-        binding.switchQr.setOnCheckedChangeListener { _, on -> prefs.edit().putBoolean(KEY_QR, on).apply() }
-        binding.switchAppend.isChecked = prefs.getBoolean(KEY_APPEND, false)
-        binding.switchAppend.setOnCheckedChangeListener { _, on -> prefs.edit().putBoolean(KEY_APPEND, on).apply() }
+        binding.switchQr.isChecked = prefs.getBoolean(KEY_QR, true) && Edition.PREMIUM
+        binding.switchQr.setOnCheckedChangeListener { _, on ->
+            if (on && !Edition.PREMIUM) { binding.switchQr.isChecked = false; Edition.showUpgrade(this, "QR code identitas pada hasil pindai") }
+            else prefs.edit().putBoolean(KEY_QR, on).apply()
+        }
+        binding.switchAppend.isChecked = prefs.getBoolean(KEY_APPEND, false) && Edition.PREMIUM
+        binding.switchAppend.setOnCheckedChangeListener { _, on ->
+            if (on && !Edition.PREMIUM) { binding.switchAppend.isChecked = false; Edition.showUpgrade(this, "Gabungkan dokumen") }
+            else prefs.edit().putBoolean(KEY_APPEND, on).apply()
+        }
         updateQualityLabel()
         binding.btnQuality.setOnClickListener {
             AlertDialog.Builder(this)
                 .setTitle("Kualitas hasil pindaian")
-                .setSingleChoiceItems(QUALITIES.map { it.first }.toTypedArray(), qualityIndex()) { d, which ->
-                    prefs.edit().putInt(KEY_QUALITY, which).apply()
-                    updateQualityLabel(); d.dismiss()
+                .setSingleChoiceItems(
+                    QUALITIES.mapIndexed { i, q -> if (!Edition.PREMIUM && i == 2) q.first + "  🔒 Premium" else q.first }.toTypedArray(),
+                    qualityIndex()
+                ) { d, which ->
+                    d.dismiss()
+                    if (!Edition.PREMIUM && which == 2) Edition.showUpgrade(this, "Kualitas pindaian Tinggi")
+                    else { prefs.edit().putInt(KEY_QUALITY, which).apply(); updateQualityLabel() }
                 }
                 .setNegativeButton("Batal", null)
                 .show()
         }
         binding.btnMerge.setOnClickListener {
+            if (!Edition.require(this, "Gabungkan dokumen")) return@setOnClickListener
             toast("Pilih beberapa file PDF/foto sesuai urutan yang diinginkan")
             mergeLauncher.launch(arrayOf("application/pdf", "image/*"))
         }
@@ -128,7 +146,7 @@ class ScanActivity : AppCompatActivity() {
     private fun startScan() {
         val options = GmsDocumentScannerOptions.Builder()
             .setGalleryImportAllowed(true)
-            .setPageLimit(30)
+            .setPageLimit(if (Edition.PREMIUM) 30 else Edition.FREE_SCAN_PAGES)
             .setResultFormats(
                 GmsDocumentScannerOptions.RESULT_FORMAT_JPEG,
                 GmsDocumentScannerOptions.RESULT_FORMAT_PDF
@@ -151,14 +169,14 @@ class ScanActivity : AppCompatActivity() {
         val scannerPdf = r.pdf?.uri
         val pages = r.pages.orEmpty().map { it.imageUri }
         val append = binding.switchAppend.isChecked
-        val stamp = binding.switchQr.isChecked && UserProfile.isSet(this)
+        val stamp = binding.switchQr.isChecked && Edition.PREMIUM && UserProfile.isSet(this)
         if (binding.switchQr.isChecked && !stamp) toast("QR tidak ditambahkan: isi Nama/Instansi di Pengaturan dulu")
         val stampSet = if (stamp) pages.toSet() else emptySet()
         val sources = mutableListOf<Uri>()
         if (append) lastUri()?.let { sources += it }
         sources += pages
         setBusy("Menyimpan hasil pindaian...")
-        val ocr = binding.switchOcr.isChecked
+        val ocr = binding.switchOcr.isChecked && Edition.PREMIUM
         Thread {
             val ts = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
             val base = "Scan_$ts"

@@ -83,7 +83,12 @@
             android:gravity="center"
             android:text="Belum ada rekaman"
             android:textColor="@color/ard_cream_dim"
-            android:textSize="15sp" />
+            android:textSize="15sp"
+            android:drawablePadding="12dp"
+            android:drawableTint="@color/ard_cream_dim"
+            android:drawableTop="@drawable/ic_wave_mic"
+            android:alpha="0.9"
+            />
 
         <TextView
             android:id="@+id/tvRecording"
@@ -129,13 +134,13 @@
 
             <ImageButton
                 android:id="@+id/btnAudio"
-                android:layout_width="56dp"
-                android:layout_height="56dp"
-                android:background="@drawable/bg_icon_btn"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="@drawable/bg_icon_btn_gold"
                 android:contentDescription="Perekam audio"
-                android:padding="14dp"
+                android:padding="12dp"
                 android:src="@drawable/ic_mic"
-                android:tint="@color/ard_gold" />
+                android:tint="@color/ard_black" />
 
             <TextView
                 android:layout_width="match_parent"
@@ -147,7 +152,7 @@
                 android:gravity="center"
                 android:maxLines="1"
                 android:text="Audio"
-                android:textColor="@color/ard_cream_dim" />
+                android:textColor="@color/ard_gold" />
         </LinearLayout>
 
         <LinearLayout
@@ -159,11 +164,11 @@
 
             <ImageButton
                 android:id="@+id/btnScan"
-                android:layout_width="56dp"
-                android:layout_height="56dp"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
                 android:background="@drawable/bg_icon_btn"
                 android:contentDescription="Pindai dokumen"
-                android:padding="14dp"
+                android:padding="12dp"
                 android:src="@drawable/ic_scan"
                 android:tint="@color/ard_gold" />
 
@@ -188,12 +193,42 @@
             android:orientation="vertical">
 
             <ImageButton
+                android:id="@+id/btnConvert"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="@drawable/bg_icon_btn"
+                android:contentDescription="Perkecil video"
+                android:padding="12dp"
+                android:src="@drawable/ic_compress"
+                android:tint="@color/ard_gold" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:autoSizeMaxTextSize="11sp"
+                android:autoSizeMinTextSize="8sp"
+                android:autoSizeTextType="uniform"
+                android:gravity="center"
+                android:maxLines="1"
+                android:text="Perkecil"
+                android:textColor="@color/ard_cream_dim" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center_horizontal"
+            android:orientation="vertical">
+
+            <ImageButton
                 android:id="@+id/btnSettings"
-                android:layout_width="56dp"
-                android:layout_height="56dp"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
                 android:background="@drawable/bg_icon_btn"
                 android:contentDescription="Pengaturan"
-                android:padding="14dp"
+                android:padding="12dp"
                 android:src="@drawable/ic_settings"
                 android:tint="@color/ard_gold" />
 
@@ -219,11 +254,11 @@
 
             <ImageButton
                 android:id="@+id/btnShare"
-                android:layout_width="56dp"
-                android:layout_height="56dp"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
                 android:background="@drawable/bg_icon_btn"
                 android:contentDescription="Bagikan video"
-                android:padding="14dp"
+                android:padding="12dp"
                 android:src="@drawable/ic_share"
                 android:tint="@color/ard_gold" />
 
@@ -249,11 +284,11 @@
 
             <ImageButton
                 android:id="@+id/btnExit"
-                android:layout_width="56dp"
-                android:layout_height="56dp"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
                 android:background="@drawable/bg_icon_btn"
                 android:contentDescription="Keluar aplikasi"
-                android:padding="14dp"
+                android:padding="12dp"
                 android:src="@drawable/ic_exit"
                 android:tint="@color/ard_gold" />
 
@@ -270,6 +305,28 @@
                 android:textColor="@color/ard_cream_dim" />
         </LinearLayout>
     </LinearLayout>
+
+    <!-- Penyimpanan -->
+    <TextView
+        android:id="@+id/tvStorage"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="18dp"
+        android:gravity="center"
+        android:text="Penyimpanan"
+        android:textColor="@color/ard_cream_dim"
+        android:textSize="12sp" />
+
+    <ProgressBar
+        android:id="@+id/storageBar"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="8dp"
+        android:layout_marginTop="4dp"
+        android:max="1000"
+        android:progress="0"
+        android:progressBackgroundTint="@color/ard_card_alt"
+        android:progressTint="@color/ard_gold" />
 
     <!-- Tombol Mulai Rekam -->
     <androidx.appcompat.widget.AppCompatButton

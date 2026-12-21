@@ -47,7 +47,11 @@ class ScreenRecordService : Service() {
         const val KEY_LAST_URI = "last_uri"
         const val KEY_LAST_NAME = "last_name"
         const val KEY_AUDIO = "audio_enabled"
-        const val KEY_FULLSCREEN = "full_screen_only"
+        const val KEY_AUDIO_SOURCE = "audio_source"
+        const val SRC_MIC = "mic"
+        const val SRC_INTERNAL = "internal"
+        const val SRC_BOTH = "both"
+        const val KEY_FULLSCREEN = "fullscreen_only"
         const val KEY_DRIVE_AUTO = "drive_auto"
         const val KEY_WIFI_ONLY = "drive_wifi_only"
         const val KEY_DELETE_AFTER = "drive_delete_after"
@@ -71,8 +75,13 @@ class ScreenRecordService : Service() {
             Quality("4k", 3840, 35_000_000, "4K (Ultra HD)")
         )
 
-        fun qualityOf(key: String?): Quality =
-            QUALITIES.firstOrNull { it.key == key } ?: QUALITIES.first { it.key == DEFAULT_QUALITY }
+        /** Kualitas 2K dan 4K hanya untuk edisi Premium. */
+        fun isLocked(q: Quality) = !Edition.PREMIUM && q.longSide > 1920
+
+        fun qualityOf(key: String?): Quality {
+            val q = QUALITIES.firstOrNull { it.key == key } ?: QUALITIES.first { it.key == DEFAULT_QUALITY }
+            return if (isLocked(q)) QUALITIES.first { it.key == "1080" } else q
+        }
 
         private val mainHandler = Handler(Looper.getMainLooper())
         private val listeners = mutableSetOf<(Boolean) -> Unit>()
@@ -119,7 +128,7 @@ class ScreenRecordService : Service() {
         fun captureIntent(context: Context): Intent {
             val mpm = context.getSystemService(MediaProjectionManager::class.java)
             val fullScreen = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                .getBoolean(KEY_FULLSCREEN, true)
+                .getBoolean(KEY_FULLSCREEN, false)
             return if (Build.VERSION.SDK_INT >= 34 && fullScreen) {
                 mpm.createScreenCaptureIntent(MediaProjectionConfig.createConfigForDefaultDisplay())
             } else {
@@ -140,6 +149,9 @@ class ScreenRecordService : Service() {
     private var pfd: ParcelFileDescriptor? = null
     private var videoUri: Uri? = null
     private var videoName: String? = null
+    private var internalRec: InternalAudioRecorder? = null
+    private var tmpVideo: java.io.File? = null
+    private var tmpAudio: java.io.File? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -154,9 +166,12 @@ class ScreenRecordService : Service() {
                         ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
                         PackageManager.PERMISSION_GRANTED
 
+                val src = getSharedPreferences(PREFS, MODE_PRIVATE).getString(KEY_AUDIO_SOURCE, SRC_MIC)
+                val internalOnly = src == SRC_INTERNAL && Build.VERSION.SDK_INT >= 29
                 // Wajib: jadi foreground service SEBELUM mengambil MediaProjection
                 val audioAllowed = try {
-                    startForegroundCompat(wantAudio)
+                    val micOk = startForegroundCompat(wantAudio && !internalOnly)
+                    if (internalOnly) wantAudio else micOk
                 } catch (e: Exception) {
                     Log.e(TAG, "startForeground gagal", e)
                     stopSelf(); return START_NOT_STICKY
@@ -202,8 +217,11 @@ class ScreenRecordService : Service() {
         return wantAudio && Build.VERSION.SDK_INT < 30
     }
 
-    private fun startRecording(resultCode: Int, data: Intent, withAudio: Boolean) {
+    private fun startRecording(resultCode: Int, data: Intent, audioAllowed: Boolean) {
+        var withAudio = audioAllowed
+        var useInternal = false
         try {
+            val source = getSharedPreferences(PREFS, MODE_PRIVATE).getString(KEY_AUDIO_SOURCE, SRC_MIC)
             val mpm = getSystemService(MediaProjectionManager::class.java)
             projection = mpm.getMediaProjection(resultCode, data)
                 ?: throw IllegalStateException("MediaProjection null")
@@ -278,14 +296,45 @@ class ScreenRecordService : Service() {
             } ?: contentResolver.insert(
                 MediaStore.Video.Media.getContentUri(StorageHelper.PRIMARY), values
             ) ?: throw IllegalStateException("Gagal membuat file video")
-            pfd = contentResolver.openFileDescriptor(videoUri!!, "w")
+            // Suara internal (game/aplikasi langsung): butuh Android 10+
+            if (audioAllowed && source != SRC_MIC && Build.VERSION.SDK_INT >= 29) {
+                try {
+                    val ta = java.io.File(cacheDir, "ard_audio_tmp.m4a").also { it.delete() }
+                    val mixMic = source == SRC_BOTH
+                    val ir = InternalAudioRecorder(projection!!, mixMic, ta)
+                    ir.start()
+                    internalRec = ir
+                    tmpAudio = ta
+                    tmpVideo = java.io.File(cacheDir, "ard_video_tmp.mp4").also { it.delete() }
+                    useInternal = true
+                    withAudio = false   // MediaRecorder hanya merekam gambar
+                    if (mixMic && !ir.micMixed) mainHandler.post {
+                        Toast.makeText(this, "Mikrofon tidak bisa dicampur, hanya suara internal", Toast.LENGTH_LONG).show()
+                    }
+                } catch (e: Exception) {
+                    Log.w(TAG, "Suara internal gagal", e)
+                    internalRec = null
+                    withAudio = source != SRC_INTERNAL   // cadangan: mikrofon
+                    mainHandler.post {
+                        Toast.makeText(this,
+                            if (withAudio) "Suara internal tidak tersedia, memakai mikrofon"
+                            else "Suara internal tidak tersedia, video tanpa suara", Toast.LENGTH_LONG).show()
+                    }
+                }
+            } else if (source != SRC_MIC && audioAllowed) {
+                mainHandler.post {
+                    Toast.makeText(this, "Suara internal butuh Android 10+, memakai mikrofon", Toast.LENGTH_LONG).show()
+                }
+            }
+            pfd = contentResolver.openFileDescriptor(videoUri!!, "rw")
 
             recorder = (if (Build.VERSION.SDK_INT >= 31) MediaRecorder(this)
             else @Suppress("DEPRECATION") MediaRecorder()).apply {
                 if (withAudio) setAudioSource(MediaRecorder.AudioSource.MIC)
                 setVideoSource(MediaRecorder.VideoSource.SURFACE)
                 setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
-                setOutputFile(pfd!!.fileDescriptor)
+                if (useInternal) setOutputFile(tmpVideo!!.absolutePath)
+                else setOutputFile(pfd!!.fileDescriptor)
                 setVideoEncoder(MediaRecorder.VideoEncoder.H264)
                 if (withAudio) {
                     setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
@@ -345,11 +394,37 @@ class ScreenRecordService : Service() {
         try { recorder?.release() } catch (_: Exception) {}
         recorder = null
         virtualDisplay?.release(); virtualDisplay = null
+        val ir = internalRec; internalRec = null
+        val audioOk = try { ir?.stop() ?: false } catch (_: Exception) { false }
         try { projection?.stop() } catch (_: Exception) {}
         projection = null
-        try { pfd?.close() } catch (_: Exception) {}
+        val tv = tmpVideo; val ta = tmpAudio
+        tmpVideo = null; tmpAudio = null
+        val outPfd = pfd
         pfd = null
 
+        if (tv != null && outPfd != null) {
+            // Gabungkan video + suara internal di thread terpisah, lalu selesaikan
+            val finalOk = ok
+            Thread {
+                var merged = false
+                if (finalOk) {
+                    merged = AvMuxer.mux(tv, if (audioOk) ta else null, outPfd.fileDescriptor)
+                }
+                try { outPfd.close() } catch (_: Exception) {}
+                tv.delete(); ta?.delete()
+                mainHandler.post { finishSaving(merged); stopForegroundCompat(); stopSelf() }
+            }.start()
+            return
+        }
+        try { outPfd?.close() } catch (_: Exception) {}
+        finishSaving(ok)
+
+        stopForegroundCompat()
+        stopSelf()
+    }
+
+    private fun finishSaving(ok: Boolean) {
         videoUri?.let { uri ->
             if (!ok) {
                 // Rekaman gagal/kosong: hapus file yang belum jadi
@@ -373,9 +448,6 @@ class ScreenRecordService : Service() {
             }
         }
         videoUri = null
-
-        stopForegroundCompat()
-        stopSelf()
     }
 
     private fun stopForegroundCompat() {

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Kartu kaca gelap dengan bingkai emas berkilau -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape>
+            <corners android:radius="22dp" />
+            <gradient android:angle="270"
+                android:startColor="#F0CF86" android:centerColor="#7A5F2B" android:endColor="#C9A257" />
+        </shape>
+    </item>
+    <item android:left="1.5dp" android:top="1.5dp" android:right="1.5dp" android:bottom="1.5dp">
+        <shape>
+            <corners android:radius="20.5dp" />
+            <gradient android:angle="270"
+                android:startColor="#52452F" android:centerColor="#2B2723" android:endColor="#1D1D1D" />
+        </shape>
+    </item>
+</layer-list>

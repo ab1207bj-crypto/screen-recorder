@@ -220,6 +220,8 @@ class AudioRecordService : Service() {
             segmentStart = SystemClock.elapsedRealtime()
             isPaused = false
             isRecording = true
+            mainHandler.removeCallbacks(limitRunnable)
+            mainHandler.postDelayed(limitRunnable, 1000)
             if (transcribe) startRecognition(prefs.getString(KEY_STT_LANG, "id-ID") ?: "id-ID")
             updateNotification()
         } catch (e: Exception) {
@@ -432,7 +434,29 @@ class AudioRecordService : Service() {
         }
     }
 
+    /** Batas edisi Gratis: audio maks 5 menit, suara ke teks maks 2 menit. */
+    private val limitRunnable = object : Runnable {
+        override fun run() {
+            if (!isRecording) return
+            if (!Edition.PREMIUM) {
+                val e = elapsedMs()
+                if (e >= Edition.FREE_AUDIO_LIMIT_MS) {
+                    toast("Batas 5 menit versi Gratis tercapai. Rekaman disimpan. Upgrade ke Premium untuk tanpa batas.")
+                    stopRecording()
+                    return
+                }
+                if (sttRunning && e >= Edition.FREE_STT_LIMIT_MS) {
+                    val msg = "Batas teks versi Gratis (2 menit) tercapai. Upgrade ke Premium untuk tanpa batas."
+                    if (combined != null || recorder != null) sttFatal(msg)
+                    else { toast(msg); stopRecording(); return }
+                }
+            }
+            mainHandler.postDelayed(this, 1000)
+        }
+    }
+
     private fun stopRecording() {
+        mainHandler.removeCallbacks(limitRunnable)
         if (!isRecording && recorder == null && combined == null) {
             stopRecognition()
             deleteUnfinished()

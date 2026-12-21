@@ -34,6 +34,7 @@ class DriveUploadWorker(ctx: Context, params: WorkerParameters) : CoroutineWorke
         private const val MAX_ATTEMPTS = 6
 
         fun enqueue(context: Context, uri: Uri, name: String, mime: String = "video/mp4") {
+            if (!Edition.PREMIUM) return   // unggah Drive: khusus Premium
             val wifiOnly = context.getSharedPreferences(ScreenRecordService.PREFS, Context.MODE_PRIVATE)
                 .getBoolean(ScreenRecordService.KEY_WIFI_ONLY, true)
             val request = OneTimeWorkRequestBuilder<DriveUploadWorker>()

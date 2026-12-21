@@ -38,11 +38,11 @@
                     android:id="@+id/btnAudio"
                     android:layout_width="48dp"
                     android:layout_height="48dp"
-                    android:background="@drawable/bg_icon_btn"
+                    android:background="@drawable/bg_icon_btn_gold"
                     android:contentDescription="Perekam audio"
                     android:padding="12dp"
                     android:src="@drawable/ic_mic"
-                    android:tint="@color/ard_gold" />
+                    android:tint="@color/ard_black" />
 
                 <TextView
                 android:layout_width="match_parent"
@@ -54,7 +54,7 @@
                 android:gravity="center"
                 android:maxLines="1"
                 android:text="Audio"
-                android:textColor="@color/ard_cream_dim" />
+                android:textColor="@color/ard_gold" />
             </LinearLayout>
 
             <LinearLayout
@@ -84,6 +84,36 @@
                 android:gravity="center"
                 android:maxLines="1"
                 android:text="Pindai"
+                android:textColor="@color/ard_cream_dim" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <ImageButton
+                    android:id="@+id/btnConvert"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:background="@drawable/bg_icon_btn"
+                    android:contentDescription="Perkecil video"
+                    android:padding="12dp"
+                    android:src="@drawable/ic_compress"
+                    android:tint="@color/ard_gold" />
+
+                <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:autoSizeMaxTextSize="11sp"
+                android:autoSizeMinTextSize="8sp"
+                android:autoSizeTextType="uniform"
+                android:gravity="center"
+                android:maxLines="1"
+                android:text="Perkecil"
                 android:textColor="@color/ard_cream_dim" />
             </LinearLayout>
             </LinearLayout>
@@ -161,7 +191,12 @@
                         android:layout_gravity="center"
                         android:text="Belum ada rekaman"
                         android:textColor="@color/ard_cream_dim"
-                        android:textSize="14sp" />
+                        android:textSize="14sp"
+            android:drawablePadding="12dp"
+            android:drawableTint="@color/ard_cream_dim"
+            android:drawableTop="@drawable/ic_wave_mic"
+            android:alpha="0.9"
+            />
 
                     <TextView
                         android:id="@+id/tvRecording"
@@ -289,6 +324,28 @@
             </LinearLayout>
             </LinearLayout>
         </LinearLayout>
+
+        <!-- Penyimpanan -->
+        <TextView
+            android:id="@+id/tvStorage"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:gravity="center"
+            android:text="Penyimpanan"
+            android:textColor="@color/ard_cream_dim"
+            android:textSize="12sp" />
+
+        <ProgressBar
+            android:id="@+id/storageBar"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="8dp"
+            android:layout_marginTop="4dp"
+            android:max="1000"
+            android:progress="0"
+            android:progressBackgroundTint="@color/ard_card_alt"
+            android:progressTint="@color/ard_gold" />
 
         <!-- Bawah: tombol mulai rekam + daftar hasil -->
         <LinearLayout

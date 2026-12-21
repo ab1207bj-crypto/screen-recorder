@@ -72,6 +72,10 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent(this, RecordingsActivity::class.java))
         }
 
+        binding.btnConvert.setOnClickListener {
+            startActivity(Intent(this, ConvertActivity::class.java))
+        }
+
         binding.btnScan.setOnClickListener {
             startActivity(Intent(this, ScanActivity::class.java))
         }
@@ -107,9 +111,65 @@ class MainActivity : AppCompatActivity() {
         super.onStop()
     }
 
+    private val storageTick = object : Runnable {
+        override fun run() {
+            refreshStorage()
+            if (ScreenRecordService.isRecording) binding.root.postDelayed(this, 2000)
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         updateUi()
+        binding.root.removeCallbacks(storageTick)
+        binding.root.post(storageTick)
+    }
+
+    override fun onPause() {
+        binding.root.removeCallbacks(storageTick)
+        super.onPause()
+    }
+
+    /** Bar penyimpanan: ruang terpakai di lokasi simpan + total ukuran video hasil rekaman. */
+    private fun refreshStorage() {
+        try {
+            val vol = StorageHelper.resolve(this)
+            val sm = getSystemService(android.os.storage.StorageManager::class.java)
+            val sv = sm.storageVolumes.firstOrNull {
+                if (vol == StorageHelper.PRIMARY) it.isPrimary
+                else if (Build.VERSION.SDK_INT >= 30) it.mediaStoreVolumeName == vol else it.uuid?.lowercase() == vol
+            }
+            val dir = if (Build.VERSION.SDK_INT >= 30) sv?.directory else null
+            val path = (dir ?: android.os.Environment.getExternalStorageDirectory()).path
+            val st = android.os.StatFs(path)
+            val total = st.totalBytes
+            val free = st.availableBytes
+            val used = (total - free).coerceAtLeast(0)
+
+            var videos = 0L
+            var count = 0
+            contentResolver.query(
+                android.provider.MediaStore.Video.Media.getContentUri(vol),
+                arrayOf(android.provider.MediaStore.Video.Media.SIZE),
+                android.provider.MediaStore.Video.Media.RELATIVE_PATH + " LIKE ?",
+                arrayOf("Movies/ScreenRecorder%"), null
+            )?.use { c ->
+                while (c.moveToNext()) { videos += c.getLong(0); count++ }
+            }
+
+            binding.storageBar.progress = if (total > 0) (used * 1000 / total).toInt() else 0
+            binding.tvStorage.text = StorageHelper.label(this, vol) + ": terpakai " + fmtSize(used) +
+                    " dari " + fmtSize(total) + " · sisa " + fmtSize(free) +
+                    "\nVideo rekaman: $count file, " + fmtSize(videos)
+        } catch (e: Exception) {
+            binding.tvStorage.text = "Penyimpanan tidak terbaca"
+        }
+    }
+
+    private fun fmtSize(b: Long): String {
+        val gb = b / 1_073_741_824.0
+        return if (gb >= 1) String.format(java.util.Locale.US, "%.1f GB", gb)
+        else String.format(java.util.Locale.US, "%.0f MB", b / 1_048_576.0)
     }
 
     // ---------- Rekam ----------
@@ -169,6 +229,8 @@ class MainActivity : AppCompatActivity() {
         binding.btnShare.isEnabled = !rec
         binding.btnShare.alpha = if (rec) 0.4f else 1f
 
+        binding.root.removeCallbacks(storageTick)
+        binding.root.post(storageTick)
         refreshThumbnail()
     }
 

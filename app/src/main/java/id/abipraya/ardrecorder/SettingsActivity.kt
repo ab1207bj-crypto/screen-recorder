@@ -64,7 +64,9 @@ class SettingsActivity : AppCompatActivity() {
             }
         }
 
-        binding.switchFullScreen.isChecked = prefs.getBoolean(ScreenRecordService.KEY_FULLSCREEN, true)
+        binding.btnAudioSource.setOnClickListener { chooseAudioSource() }
+
+        binding.switchFullScreen.isChecked = prefs.getBoolean(ScreenRecordService.KEY_FULLSCREEN, false)
         binding.switchFullScreen.setOnCheckedChangeListener { _, checked ->
             prefs.edit().putBoolean(ScreenRecordService.KEY_FULLSCREEN, checked).apply()
         }
@@ -77,7 +79,11 @@ class SettingsActivity : AppCompatActivity() {
         // Google Drive
         binding.switchDrive.isChecked = prefs.getBoolean(ScreenRecordService.KEY_DRIVE_AUTO, false)
         binding.switchDrive.setOnClickListener {
-            if (binding.switchDrive.isChecked) enableDrive() else setDrive(false)
+            if (binding.switchDrive.isChecked) {
+                if (!Edition.require(this, "Unggah otomatis ke Google Drive")) {
+                    binding.switchDrive.isChecked = false
+                } else enableDrive()
+            } else setDrive(false)
         }
         binding.switchWifiOnly.isChecked = prefs.getBoolean(ScreenRecordService.KEY_WIFI_ONLY, true)
         binding.switchWifiOnly.setOnCheckedChangeListener { _, checked ->
@@ -110,6 +116,13 @@ class SettingsActivity : AppCompatActivity() {
         binding.btnStorage.setOnClickListener { chooseStorage() }
         binding.btnOrientation.setOnClickListener { chooseOrientation() }
         binding.btnQuality.setOnClickListener { chooseQuality() }
+
+        // Edisi
+        binding.tvEdition.text = if (Edition.PREMIUM) "Edisi: Premium ✓  Terima kasih sudah mendukung!"
+            else "Edisi: Gratis · ketuk untuk melihat Premium"
+        binding.tvEdition.setOnClickListener {
+            if (!Edition.PREMIUM) Edition.showUpgrade(this, "Semua fitur lengkap")
+        }
 
         // Tema dan identitas
         binding.btnTheme.text = "Tema: " + ThemeHelper.label(this)
@@ -190,10 +203,17 @@ class SettingsActivity : AppCompatActivity() {
         )
         AlertDialog.Builder(this)
             .setTitle("Kualitas rekaman")
-            .setSingleChoiceItems(qs.map { it.label }.toTypedArray(), qs.indexOf(cur).coerceAtLeast(0)) { dialog, which ->
-                prefs.edit().putString(ScreenRecordService.KEY_QUALITY, qs[which].key).apply()
-                updateUi()
+            .setSingleChoiceItems(
+                qs.map { if (ScreenRecordService.isLocked(it)) it.label + "  🔒 Premium" else it.label }.toTypedArray(),
+                qs.indexOf(cur).coerceAtLeast(0)
+            ) { dialog, which ->
                 dialog.dismiss()
+                if (ScreenRecordService.isLocked(qs[which])) {
+                    Edition.showUpgrade(this, "Kualitas ${qs[which].label}")
+                } else {
+                    prefs.edit().putString(ScreenRecordService.KEY_QUALITY, qs[which].key).apply()
+                    updateUi()
+                }
             }
             .setNegativeButton("Batal", null)
             .show()
@@ -210,6 +230,49 @@ class SettingsActivity : AppCompatActivity() {
     private fun orientationLabel(): String {
         val cur = prefs.getString(ScreenRecordService.KEY_ORIENTATION, ScreenRecordService.ORIENT_AUTO)
         return (orientations.firstOrNull { it.first == cur } ?: orientations[0]).second.substringBefore(" (")
+    }
+
+    private val audioSources = listOf(
+        ScreenRecordService.SRC_MIC to "Mikrofon",
+        ScreenRecordService.SRC_INTERNAL to "Suara internal (game/aplikasi langsung)",
+        ScreenRecordService.SRC_BOTH to "Internal + mikrofon (komentar suara)"
+    )
+
+    private fun audioSourceLabel(): String {
+        val cur = prefs.getString(ScreenRecordService.KEY_AUDIO_SOURCE, ScreenRecordService.SRC_MIC)
+        return when (cur) {
+            ScreenRecordService.SRC_INTERNAL -> "Suara internal"
+            ScreenRecordService.SRC_BOTH -> "Internal + mikrofon"
+            else -> "Mikrofon"
+        }
+    }
+
+    private fun chooseAudioSource() {
+        val cur = prefs.getString(ScreenRecordService.KEY_AUDIO_SOURCE, ScreenRecordService.SRC_MIC)
+        AlertDialog.Builder(this)
+            .setTitle("Sumber suara rekaman layar")
+            .setSingleChoiceItems(
+                audioSources.map { it.second }.toTypedArray(),
+                audioSources.indexOfFirst { it.first == cur }.coerceAtLeast(0)
+            ) { dialog, which ->
+                val key = audioSources[which].first
+                if (key != ScreenRecordService.SRC_MIC) {
+                    if (Build.VERSION.SDK_INT < 29) {
+                        android.widget.Toast.makeText(this, "Suara internal butuh Android 10 ke atas", android.widget.Toast.LENGTH_LONG).show()
+                        return@setSingleChoiceItems
+                    }
+                    if (!Edition.require(this, "Rekam suara internal (game)")) { dialog.dismiss(); return@setSingleChoiceItems }
+                    if (!granted(Manifest.permission.RECORD_AUDIO)) permissionLauncherAudioOnly.launch(Manifest.permission.RECORD_AUDIO)
+                    android.widget.Toast.makeText(this,
+                        "Catatan: sebagian game/aplikasi melarang perekaman suaranya, hasilnya bisa hening.",
+                        android.widget.Toast.LENGTH_LONG).show()
+                }
+                prefs.edit().putString(ScreenRecordService.KEY_AUDIO_SOURCE, key).apply()
+                updateUi()
+                dialog.dismiss()
+            }
+            .setNegativeButton("Batal", null)
+            .show()
     }
 
     private fun chooseOrientation() {
@@ -231,6 +294,7 @@ class SettingsActivity : AppCompatActivity() {
     // ---------- Lokasi penyimpanan ----------
 
     private fun chooseStorage() {
+        if (!Edition.require(this, "Penyimpanan di kartu SD")) return
         val vols = StorageHelper.volumes(this)
         val current = vols.indexOfFirst { it.name == StorageHelper.resolve(this) }.coerceAtLeast(0)
         if (vols.size == 1) {
@@ -334,6 +398,8 @@ class SettingsActivity : AppCompatActivity() {
             prefs.getString(ScreenRecordService.KEY_QUALITY, ScreenRecordService.DEFAULT_QUALITY)
         ).label
         binding.btnQuality.isEnabled = !rec
+        binding.btnAudioSource.text = "Sumber suara: " + audioSourceLabel()
+        binding.btnAudioSource.isEnabled = !rec
         binding.btnOrientation.text = "Orientasi rekaman: ${orientationLabel()}"
         binding.btnOrientation.isEnabled = !rec
         binding.switchFullScreen.isEnabled = !rec && Build.VERSION.SDK_INT >= 34

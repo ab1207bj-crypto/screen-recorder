@@ -51,6 +51,18 @@
             android:padding="20dp">
 
             <TextView
+                android:id="@+id/tvEdition"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="20dp"
+                android:background="@drawable/bg_input"
+                android:padding="14dp"
+                android:text="Edisi: Gratis"
+                android:textColor="@color/ard_gold"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="0dp"
@@ -183,13 +195,25 @@
                 android:textSize="15sp"
                 app:thumbTint="@color/ard_cream"
                 app:trackTint="@color/ard_gold_dark" />
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/btnAudioSource"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/btn_outline_gold"
+                android:gravity="start|center_vertical"
+                android:paddingHorizontal="20dp"
+                android:text="Sumber suara: Mikrofon"
+                android:textAllCaps="false"
+                android:textColor="@color/ard_gold"
+                android:textSize="14sp" />
             <com.google.android.material.materialswitch.MaterialSwitch
                 android:id="@+id/switchFullScreen"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:checked="true"
-                android:text="Rekam seluruh layar (semua aplikasi)"
+                android:checked="false"
+                android:text="Paksa seluruh layar (matikan agar bisa pilih satu aplikasi)"
                 android:textColor="@color/ard_cream"
                 android:textSize="15sp"
                 app:thumbTint="@color/ard_cream"

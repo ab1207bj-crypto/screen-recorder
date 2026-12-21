@@ -13,8 +13,10 @@
 - Rekam suara mikrofon (bisa dinyalakan atau dimatikan)
 - **Perekam audio** (suara mikrofon, format M4A/AAC): jeda/lanjut, indikator level suara, tetap merekam saat layar mati, bisa diputar, dibagikan, dan ikut diunggah ke Google Drive
 - **Tema terang/gelap/ikuti sistem** dan **identitas pengguna** (nama, instansi) di Pengaturan; hasil pindaian bisa diberi **QR code** berisi nama dan instansi (plus keterangan teks kecil di pojok kanan bawah)
+- **Suara internal**: Pengaturan > Sumber suara. Merekam suara game/aplikasi langsung dari sistem (AudioPlaybackCapture, Android 10+), bisa dicampur mikrofon. Game/aplikasi yang melarang perekaman audio tetap hening; suara panggilan tidak bisa direkam
+- **Perkecil video** (converter): pilih video dari galeri, pilih kualitas 480p/720p/1080p, hasil H.264 lebih kecil disimpan sebagai file baru di `Movies/ARD Recorder`. Menampilkan perkiraan ukuran, progres, dan bisa dibatalkan
 - **Daftar hasil rekaman**: tombol di halaman depan membuka daftar video, audio, teks, dan dokumen (buka, bagikan, hapus)
-- **Pindai dokumen** (ML Kit Document Scanner): deteksi tepi otomatis, banyak halaman, simpan PDF (`Documents/ARD Recorder`) dan foto (`Pictures/ARD Recorder`), pilihan kualitas (Tinggi/Sedang/Rendah), pilihan **kualitas** (Hemat/Standar/Tinggi), **gabungkan** halaman ke pindaian terakhir atau gabungkan beberapa PDF/foto jadi satu PDF, OCR teks opsional, bagikan, dan unggah ke Drive
+- **Pindai dokumen** (ML Kit Document Scanner): deteksi tepi otomatis, banyak halaman, simpan PDF (`Documents/ARD Recorder`) dan foto (`Pictures/ARD Recorder`), pilihan **kualitas** (Hemat/Standar/Tinggi), **gabungkan** halaman ke pindaian terakhir atau gabungkan beberapa PDF/foto jadi satu PDF, OCR teks opsional, bagikan, dan unggah ke Drive
 - **Suara ke teks** saat merekam audio (Indonesia, English, atau bahasa HP): teks tampil langsung, bisa disalin, dibagikan, dan disimpan sebagai `.txt` di `Documents/ARD Recorder`. Ada mode **teks saja** tanpa file audio
 - Pilihan kualitas: **720p, 1080p, 2K, 4K** (otomatis turun jika HP tidak mendukung)
 - Pilihan orientasi rekaman: **otomatis**, **portrait**, atau **landscape**
@@ -28,6 +30,31 @@
   - Tekan lama ikon Bagikan: pilih video lain dari galeri
 - Halaman depan ringkas: thumbnail rekaman terakhir (ketuk untuk memutar), ikon Pengaturan, Bagikan, Keluar, dan tombol Mulai Rekam
 - Tampilan bertema hitam dan emas sesuai identitas Abipraya
+
+## 🆓 Edisi Gratis dan 💎 Premium
+
+Satu kode, dua edisi (product flavor `free` dan `premium`). Keduanya bisa terpasang bersamaan karena ID aplikasinya beda:
+
+| | Gratis (`id.abipraya.ardrecorder.free`) | Premium (`id.abipraya.ardrecorder`) |
+|---|---|---|
+| Rekam layar | 720p dan 1080p | + 2K dan 4K |
+| Rekam audio | maks 5 menit | tanpa batas |
+| Suara ke teks | maks 2 menit | tanpa batas |
+| Unggah otomatis Google Drive | terkunci | ya |
+| Simpan ke kartu SD | terkunci | ya |
+| Perkecil video | 720p saja, maks 3 menit | 480p/720p/1080p, tanpa batas |
+| Suara internal (game) | – | ✓ (Android 10+) |
+| Pindai dokumen | maks 5 halaman/pindai, kualitas Hemat/Standar | sampai 30 halaman, kualitas Tinggi |
+| OCR, QR identitas, gabung dokumen | terkunci | ya |
+
+Fitur terkunci menampilkan ajakan "Beli Premium" yang membuka link produk Anda.
+
+**Sebelum menjual:** ganti `premiumUrl` di `app/build.gradle.kts` dengan link produk Premium di Lynk.
+
+Build lokal: `./gradlew assembleFreeDebug` atau `./gradlew assemblePremiumDebug` (rilis: `assembleFreeRelease`, `assemblePremiumRelease`). `./gradlew assembleDebug` membangun keduanya.
+
+### Tanda tangan rilis (disarankan untuk dijual)
+Tanpa pengaturan di bawah, APK rilis ditandatangani kunci debug bawaan repo. Untuk kunci sendiri, tambahkan GitHub Secrets: `RELEASE_KEYSTORE_BASE64` (isi file .jks di-base64), `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS`, `RELEASE_KEY_PASSWORD`. Simpan file .jks Anda baik-baik: kehilangan kunci berarti pembeli tidak bisa memperbarui aplikasi. Jika memakai Google Drive, daftarkan SHA-1 kunci rilis di Google Cloud Console.
 
 ## 🧰 Kebutuhan
 - Android Studio Ladybug (2024.2) atau lebih baru
@@ -82,6 +109,7 @@ app/src/main/java/id/abipraya/ardrecorder/
 ├── RecordingsActivity.kt      # Daftar hasil (video/audio/teks/dokumen)
 ├── ThemeHelper.kt / ArdApp.kt # Tema terang/gelap
 ├── UserProfile.kt / QrStamp.kt # Identitas pengguna dan stempel QR di hasil pindai
+├── ConvertActivity.kt         # Perkecil ukuran video (Media3 Transformer)
 ├── ScanActivity.kt            # Pindai dokumen (PDF/foto/OCR)
 ├── AudioRecordService.kt      # Foreground service perekam audio (MediaRecorder, M4A) + suara ke teks (SpeechRecognizer)
 ├── SettingsActivity.kt        # Pengaturan: suara, mode layar, tombol melayang, penyimpanan, Drive
@@ -106,3 +134,5 @@ app/src/main/java/id/abipraya/ardrecorder/
 
 ---
 © Abipraya Rekacipta Digital
+
+> **Catatan:** `Edition.UNLOCK_ALL = true` (di `Edition.kt`) membuka semua fitur Premium di edisi Gratis selama masa uji. Ubah ke `false` sebelum dijual.

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tombol emas logam 3D -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_pressed="true">
+        <layer-list>
+            <item><shape><corners android:radius="32dp" />
+                <gradient android:angle="270" android:startColor="#D9B25E" android:endColor="#8A5E10" />
+            </shape></item>
+            <item android:left="2dp" android:top="2dp" android:right="2dp" android:bottom="2dp">
+                <shape><corners android:radius="30dp" />
+                    <gradient android:angle="0" android:startColor="#B8873A" android:centerColor="#D9B25E" android:endColor="#A9792F" />
+                </shape>
+            </item>
+        </layer-list>
+    </item>
+    <item>
+        <layer-list>
+            <item><shape><corners android:radius="32dp" />
+                <gradient android:angle="270" android:startColor="#FBE9B0" android:endColor="#B8873A" />
+            </shape></item>
+            <item android:left="2dp" android:top="2dp" android:right="2dp" android:bottom="2dp">
+                <shape><corners android:radius="30dp" />
+                    <gradient android:angle="0" android:startColor="#D9A84E" android:centerColor="#F6E2A3" android:endColor="#C0914A" />
+                </shape>
+            </item>
+        </layer-list>
+    </item>
+</selector>
