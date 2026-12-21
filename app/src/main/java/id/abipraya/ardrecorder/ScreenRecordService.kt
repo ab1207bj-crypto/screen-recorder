@@ -417,16 +417,26 @@ class ScreenRecordService : Service() {
                     val outTmp = java.io.File(cacheDir, "ard_out_tmp.mp4").also { it.delete() }
                     val muxOk = AvMuxer.mux(tv, if (audioOk) ta else null, outTmp) { setSaving(it) }
                     val src = if (muxOk) outTmp else tv
+                    val uri = videoUri
+                    val srcCrc = crcOf { java.io.FileInputStream(src) }
                     merged = try {
-                        val ch = java.io.FileOutputStream(outPfd.fileDescriptor).channel
-                        ch.truncate(0); ch.position(0)
-                        java.io.FileInputStream(src).use { ins ->
-                            val ic = ins.channel
-                            var pos = 0L
-                            val size = ic.size()
-                            while (pos < size) pos += ic.transferTo(pos, size - pos, ch)
+                        java.io.FileOutputStream(outPfd.fileDescriptor).use { os ->
+                            java.io.FileInputStream(src).use { copyStream(it, os) }
+                            os.flush()
+                            try { os.fd.sync() } catch (_: Exception) {}
                         }
-                        ch.force(true)
+                        // Baca ulang dari galeri dan cocokkan; jika beda, tulis ulang dengan cara lain
+                        var good = uri != null && crcOf { contentResolver.openInputStream(uri)!! } == srcCrc
+                        if (!good && uri != null) {
+                            contentResolver.openOutputStream(uri, "wt")?.use { os ->
+                                java.io.FileInputStream(src).use { copyStream(it, os) }
+                                os.flush()
+                            }
+                            good = crcOf { contentResolver.openInputStream(uri)!! } == srcCrc
+                        }
+                        if (!good) mainHandler.post {
+                            Toast.makeText(this, "Peringatan: file hasil mungkin rusak, coba rekam ulang", Toast.LENGTH_LONG).show()
+                        }
                         if (!muxOk) mainHandler.post {
                             Toast.makeText(this, "Suara gagal digabung, video disimpan tanpa suara", Toast.LENGTH_LONG).show()
                         }
@@ -447,6 +457,26 @@ class ScreenRecordService : Service() {
 
         stopForegroundCompat()
         stopSelf()
+    }
+
+    private fun copyStream(ins: java.io.InputStream, os: java.io.OutputStream) {
+        val b = ByteArray(1 shl 20)
+        while (true) {
+            val n = ins.read(b)
+            if (n < 0) break
+            os.write(b, 0, n)
+        }
+    }
+
+    private fun crcOf(open: () -> java.io.InputStream): Long {
+        return try {
+            val c = java.util.zip.CRC32()
+            open().use { ins ->
+                val b = ByteArray(1 shl 20)
+                while (true) { val n = ins.read(b); if (n < 0) break; c.update(b, 0, n) }
+            }
+            c.value
+        } catch (e: Exception) { -1L }
     }
 
     private fun setSaving(p: Int) {
