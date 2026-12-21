@@ -150,6 +150,8 @@ class ScreenRecordService : Service() {
     private var videoUri: Uri? = null
     private var videoName: String? = null
     private var internalRec: InternalAudioRecorder? = null
+    @Volatile private var stopping = false
+    private var projCallback: MediaProjection.Callback? = null
     private var tmpVideo: java.io.File? = null
     private var tmpAudio: java.io.File? = null
 
@@ -348,9 +350,10 @@ class ScreenRecordService : Service() {
             }
 
             // Android 14+: callback wajib sebelum createVirtualDisplay
-            projection!!.registerCallback(object : MediaProjection.Callback() {
+            projCallback = object : MediaProjection.Callback() {
                 override fun onStop() { stopRecording() }
-            }, mainHandler)
+            }
+            projection!!.registerCallback(projCallback!!, mainHandler)
 
             virtualDisplay = projection!!.createVirtualDisplay(
                 "ARDRecorder", w, h, density,
@@ -383,9 +386,13 @@ class ScreenRecordService : Service() {
     }
 
     private fun stopRecording() {
+        // Jangan jalan dua kali: projection.stop() memicu onStop() lagi, dan itu dulu menghentikan
+        // service saat video masih digabung/disimpan sehingga file rusak.
+        if (stopping) return
         if (!isRecording && recorder == null && projection == null) {
             stopForegroundCompat(); stopSelf(); return
         }
+        stopping = true
         val wasRecording = isRecording
         isRecording = false
 
@@ -396,6 +403,8 @@ class ScreenRecordService : Service() {
         virtualDisplay?.release(); virtualDisplay = null
         val ir = internalRec; internalRec = null
         val audioOk = try { ir?.stop() ?: false } catch (_: Exception) { false }
+        try { projCallback?.let { projection?.unregisterCallback(it) } } catch (_: Exception) {}
+        projCallback = null
         try { projection?.stop() } catch (_: Exception) {}
         projection = null
         val tv = tmpVideo; val ta = tmpAudio
