@@ -415,8 +415,18 @@ class ScreenRecordService : Service() {
                 var merged = false
                 if (finalOk) {
                     val outTmp = java.io.File(cacheDir, "ard_out_tmp.mp4").also { it.delete() }
+                    val badSrc = AvMuxer.badVideoSamples(tv)
                     val muxOk = AvMuxer.mux(tv, if (audioOk) ta else null, outTmp) { setSaving(it) }
-                    val src = if (muxOk) outTmp else tv
+                    val badOut = if (muxOk) AvMuxer.badVideoSamples(outTmp) else -1
+                    Log.i(TAG, "Diagnosa: sampel rusak sumber=$badSrc hasil=$badOut")
+                    val useOut = muxOk && badOut == 0
+                    val src = if (useOut) outTmp else tv
+                    val diag = when {
+                        badSrc > 0 -> "Diagnosa: video sumber (perekam layar) sudah rusak, $badSrc sampel"
+                        useOut -> null
+                        else -> "Diagnosa: penggabungan suara merusak video (sumber $badSrc, hasil $badOut)"
+                    }
+                    if (diag != null) mainHandler.post { Toast.makeText(this, diag, Toast.LENGTH_LONG).show() }
                     val uri = videoUri
                     val srcCrc = crcOf { java.io.FileInputStream(src) }
                     merged = try {
@@ -437,7 +447,7 @@ class ScreenRecordService : Service() {
                         if (!good) mainHandler.post {
                             Toast.makeText(this, "Peringatan: file hasil mungkin rusak, coba rekam ulang", Toast.LENGTH_LONG).show()
                         }
-                        if (!muxOk) mainHandler.post {
+                        if (!useOut) mainHandler.post {
                             Toast.makeText(this, "Suara gagal digabung, video disimpan tanpa suara", Toast.LENGTH_LONG).show()
                         }
                         true

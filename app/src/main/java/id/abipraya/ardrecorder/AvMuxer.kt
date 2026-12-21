@@ -46,7 +46,7 @@ object AvMuxer {
 
             val durUs = try { vEx.getTrackFormat(vi).getLong(MediaFormat.KEY_DURATION) } catch (_: Exception) { 0L }
             var lastPct = -1
-            val buf = ByteBuffer.allocate(8 * 1024 * 1024)
+            val buf = ByteBuffer.allocateDirect(8 * 1024 * 1024)
             val info = MediaCodec.BufferInfo()
             var vDone = false
             var aDone = aEx == null
@@ -61,6 +61,7 @@ object AvMuxer {
                 buf.clear()
                 val size = ex.readSampleData(buf, 0)
                 if (size < 0) { if (useVideo) vDone = true else aDone = true; continue }
+                buf.limit(size); buf.position(0)
                 info.set(0, size, ex.sampleTime,
                     if (ex.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0)
                 muxer.writeSampleData(if (useVideo) vt else at, buf, info)
@@ -83,6 +84,33 @@ object AvMuxer {
         }
         if (ok) ok = verify(out)
         return ok
+    }
+
+    /**
+     * Periksa sampel video: 4 byte pertama (panjang NAL) harus masuk akal.
+     * @return jumlah sampel rusak, atau -1 jika file tidak bisa dibaca.
+     */
+    fun badVideoSamples(f: File): Int {
+        val ex = MediaExtractor()
+        return try {
+            ex.setDataSource(f.absolutePath)
+            val vi = firstTrack(ex, "video/")
+            if (vi < 0) return -1
+            ex.selectTrack(vi)
+            val buf = ByteBuffer.allocateDirect(8 * 1024 * 1024)
+            var bad = 0
+            while (true) {
+                buf.clear()
+                val n = ex.readSampleData(buf, 0)
+                if (n < 0) break
+                if (n >= 4) {
+                    val len = buf.getInt(0)
+                    if (len <= 0 || len > n - 4) bad++
+                }
+                ex.advance()
+            }
+            bad
+        } catch (e: Exception) { Log.e(TAG, "Cek sampel gagal", e); -1 } finally { ex.release() }
     }
 
     /** Pastikan file hasil bisa dibaca ulang dan punya jalur video. */
