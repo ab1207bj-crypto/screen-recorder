@@ -8,14 +8,16 @@ import android.media.AudioRecord
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaFormat
+import android.media.MediaMuxer
 import android.media.MediaRecorder
 import android.media.projection.MediaProjection
 import android.util.Log
+import java.io.File
 
 /**
  * Merekam suara INTERNAL perangkat (suara game/aplikasi langsung dari sistem, bukan dari speaker)
  * memakai AudioPlaybackCapture (Android 10+). Opsional dicampur dengan mikrofon.
- * Hasil: AAC stereo yang langsung ditulis ke muxer bersama video (MuxSink).
+ * Hasil: file M4A (AAC stereo) yang nanti digabung ke video.
  *
  * Keterbatasan Android: aplikasi/game yang melarang perekaman audio, serta suara panggilan
  * (VoIP/telepon), tidak bisa diambil.
@@ -23,8 +25,7 @@ import android.util.Log
 class InternalAudioRecorder(
     private val projection: MediaProjection,
     private val mixMic: Boolean,
-    private val sink: MuxSink,
-    private val t0Nanos: Long
+    val file: File
 ) {
     companion object {
         private const val RATE = 44_100
@@ -35,11 +36,11 @@ class InternalAudioRecorder(
     private var rec: AudioRecord? = null
     private var mic: AudioRecord? = null
     private var codec: MediaCodec? = null
+    private var muxer: MediaMuxer? = null
     private var track = -1
+    private var muxerStarted = false
     private var thread: Thread? = null
     private var totalFrames = 0L
-    private var basePtsUs = -1L
-    private var lastOutPts = -1L
     @Volatile var micMixed = false
         private set
 
@@ -84,6 +85,7 @@ class InternalAudioRecorder(
         c.configure(f, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
         c.start()
         codec = c
+        muxer = MediaMuxer(file.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
 
         running = true
         mic?.startRecording()
@@ -136,8 +138,7 @@ class InternalAudioRecorder(
                 ib.clear()
                 val len = minOf(ib.remaining(), n - off)
                 ib.put(buf, off, len)
-                if (basePtsUs < 0) basePtsUs = (System.nanoTime() - t0Nanos) / 1000
-                c.queueInputBuffer(idx, 0, len, basePtsUs + totalFrames * 1_000_000L / RATE, 0)
+                c.queueInputBuffer(idx, 0, len, totalFrames * 1_000_000L / RATE, 0)
                 totalFrames += len / 4
                 off += len
             }
@@ -147,6 +148,7 @@ class InternalAudioRecorder(
 
     private fun drain(untilEos: Boolean) {
         val c = codec ?: return
+        val m = muxer ?: return
         val info = MediaCodec.BufferInfo()
         var idle = 0
         while (true) {
@@ -154,25 +156,23 @@ class InternalAudioRecorder(
             when {
                 idx == MediaCodec.INFO_TRY_AGAIN_LATER -> { if (!untilEos || ++idle > 100) return }
                 idx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
-                    if (track < 0) track = sink.addTrack(c.outputFormat)
+                    if (!muxerStarted) { track = m.addTrack(c.outputFormat); m.start(); muxerStarted = true }
                 }
                 idx >= 0 -> {
                     val ob = c.getOutputBuffer(idx)
-                    val eos = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
-                    val config = info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0
-                    if (ob != null && info.size > 0 && !config && track >= 0) {
-                        if (info.presentationTimeUs <= lastOutPts) info.presentationTimeUs = lastOutPts + 1
-                        lastOutPts = info.presentationTimeUs
-                        sink.write(track, ob, info, false)
+                    if (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0) info.size = 0
+                    if (ob != null && info.size > 0 && muxerStarted) {
+                        ob.position(info.offset); ob.limit(info.offset + info.size)
+                        m.writeSampleData(track, ob, info)
                     }
                     c.releaseOutputBuffer(idx, false)
-                    if (eos) return
+                    if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) return
                 }
             }
         }
     }
 
-    /** Hentikan perekaman suara. true bila ada keluaran suara yang masuk ke muxer. */
+    /** Hentikan dan tutup file. true bila file audio valid. */
     fun stop(): Boolean {
         running = false
         try { thread?.join(2000) } catch (_: Exception) {}
@@ -189,7 +189,7 @@ class InternalAudioRecorder(
                 while (!queued && tries++ < 20) {
                     val idx = c.dequeueInputBuffer(10_000)
                     if (idx >= 0) {
-                        c.queueInputBuffer(idx, 0, 0, maxOf(basePtsUs, 0L) + totalFrames * 1_000_000L / RATE, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                        c.queueInputBuffer(idx, 0, 0, totalFrames * 1_000_000L / RATE, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
                         queued = true
                     }
                 }
@@ -199,6 +199,10 @@ class InternalAudioRecorder(
         try { codec?.stop() } catch (_: Exception) {}
         try { codec?.release() } catch (_: Exception) {}
         codec = null
-        return track >= 0
+        var ok = muxerStarted
+        try { if (muxerStarted) muxer?.stop() } catch (e: Exception) { ok = false }
+        try { muxer?.release() } catch (_: Exception) {}
+        muxer = null
+        return ok
     }
 }

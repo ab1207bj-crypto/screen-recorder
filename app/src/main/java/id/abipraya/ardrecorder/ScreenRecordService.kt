@@ -84,10 +84,6 @@ class ScreenRecordService : Service() {
         }
 
         private val mainHandler = Handler(Looper.getMainLooper())
-
-        /** Progres penyimpanan setelah berhenti merekam: -1 = tidak sedang menyimpan, 0..100 = persen. */
-        @Volatile var savingPercent: Int = -1
-            private set
         private val listeners = mutableSetOf<(Boolean) -> Unit>()
 
         /** Status rekam. Perubahan dikabarkan ke UI & tombol melayang. */
@@ -154,9 +150,8 @@ class ScreenRecordService : Service() {
     private var videoUri: Uri? = null
     private var videoName: String? = null
     private var internalRec: InternalAudioRecorder? = null
-    private var sink: MuxSink? = null
-    private var videoEnc: ScreenVideoEncoder? = null
-    private var tmpOut: java.io.File? = null
+    private var tmpVideo: java.io.File? = null
+    private var tmpAudio: java.io.File? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -301,38 +296,24 @@ class ScreenRecordService : Service() {
             } ?: contentResolver.insert(
                 MediaStore.Video.Media.getContentUri(StorageHelper.PRIMARY), values
             ) ?: throw IllegalStateException("Gagal membuat file video")
-            // Suara internal (game/aplikasi langsung): butuh Android 10+.
-            // Video dan suara di-encode langsung dan ditulis bertahap ke satu file (tanpa gabung di akhir).
-            var inputSurface: android.view.Surface? = null
+            // Suara internal (game/aplikasi langsung): butuh Android 10+
             if (audioAllowed && source != SRC_MIC && Build.VERSION.SDK_INT >= 29) {
                 try {
+                    val ta = java.io.File(cacheDir, "ard_audio_tmp.m4a").also { it.delete() }
                     val mixMic = source == SRC_BOTH
-                    val t0 = System.nanoTime()
-                    // Direkam ke file sementara di penyimpanan aplikasi, disalin ke galeri setelah selesai
-                    val to = java.io.File(cacheDir, "ard_rec_tmp.mp4").also { it.delete() }
-                    tmpOut = to
-                    val sk = MuxSink(to.absolutePath, 2)
-                    sink = sk
-                    val ir = InternalAudioRecorder(projection!!, mixMic, sk, t0)
-                    val ve = ScreenVideoEncoder(w, h, bitrate, sk, t0)
-                    inputSurface = ve.start()
-                    videoEnc = ve
-                    try {
-                        ir.start()
-                    } catch (e: Exception) {
-                        ve.release(); videoEnc = null; throw e
-                    }
+                    val ir = InternalAudioRecorder(projection!!, mixMic, ta)
+                    ir.start()
                     internalRec = ir
+                    tmpAudio = ta
+                    tmpVideo = java.io.File(cacheDir, "ard_video_tmp.mp4").also { it.delete() }
                     useInternal = true
-                    withAudio = false
+                    withAudio = false   // MediaRecorder hanya merekam gambar
                     if (mixMic && !ir.micMixed) mainHandler.post {
                         Toast.makeText(this, "Mikrofon tidak bisa dicampur, hanya suara internal", Toast.LENGTH_LONG).show()
                     }
                 } catch (e: Exception) {
                     Log.w(TAG, "Suara internal gagal", e)
-                    try { sink?.abort() } catch (_: Exception) {}
-                    sink = null; internalRec = null; videoEnc = null; inputSurface = null
-                    tmpOut?.delete(); tmpOut = null
+                    internalRec = null
                     withAudio = source != SRC_INTERNAL   // cadangan: mikrofon
                     mainHandler.post {
                         Toast.makeText(this,
@@ -345,27 +326,25 @@ class ScreenRecordService : Service() {
                     Toast.makeText(this, "Suara internal butuh Android 10+, memakai mikrofon", Toast.LENGTH_LONG).show()
                 }
             }
+            pfd = contentResolver.openFileDescriptor(videoUri!!, "rw")
 
-            if (!useInternal) {
-                pfd = contentResolver.openFileDescriptor(videoUri!!, "w")
-                recorder = (if (Build.VERSION.SDK_INT >= 31) MediaRecorder(this)
-                else @Suppress("DEPRECATION") MediaRecorder()).apply {
-                    if (withAudio) setAudioSource(MediaRecorder.AudioSource.MIC)
-                    setVideoSource(MediaRecorder.VideoSource.SURFACE)
-                    setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
-                    setOutputFile(pfd!!.fileDescriptor)
-                    setVideoEncoder(MediaRecorder.VideoEncoder.H264)
-                    if (withAudio) {
-                        setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
-                        setAudioEncodingBitRate(128_000)
-                        setAudioSamplingRate(44_100)
-                    }
-                    setVideoSize(w, h)
-                    setVideoFrameRate(30)
-                    setVideoEncodingBitRate(bitrate)
-                    prepare()
+            recorder = (if (Build.VERSION.SDK_INT >= 31) MediaRecorder(this)
+            else @Suppress("DEPRECATION") MediaRecorder()).apply {
+                if (withAudio) setAudioSource(MediaRecorder.AudioSource.MIC)
+                setVideoSource(MediaRecorder.VideoSource.SURFACE)
+                setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+                if (useInternal) setOutputFile(tmpVideo!!.absolutePath)
+                else setOutputFile(pfd!!.fileDescriptor)
+                setVideoEncoder(MediaRecorder.VideoEncoder.H264)
+                if (withAudio) {
+                    setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+                    setAudioEncodingBitRate(128_000)
+                    setAudioSamplingRate(44_100)
                 }
-                inputSurface = recorder!!.surface
+                setVideoSize(w, h)
+                setVideoFrameRate(30)
+                setVideoEncodingBitRate(bitrate)
+                prepare()
             }
 
             // Android 14+: callback wajib sebelum createVirtualDisplay
@@ -376,10 +355,10 @@ class ScreenRecordService : Service() {
             virtualDisplay = projection!!.createVirtualDisplay(
                 "ARDRecorder", w, h, density,
                 DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
-                inputSurface, null, null
+                recorder!!.surface, null, null
             )
 
-            recorder?.start()
+            recorder!!.start()
             isRecording = true
         } catch (e: Exception) {
             Log.e(TAG, "Gagal mulai merekam", e)
@@ -409,85 +388,40 @@ class ScreenRecordService : Service() {
         }
         val wasRecording = isRecording
         isRecording = false
-        if (wasRecording) setSaving(0)
 
-        var ok = wasRecording && (recorder != null || videoEnc != null)
+        var ok = wasRecording && recorder != null
         try { recorder?.stop() } catch (e: Exception) { ok = false; Log.w(TAG, "stop() gagal", e) }
         try { recorder?.release() } catch (_: Exception) {}
         recorder = null
         virtualDisplay?.release(); virtualDisplay = null
-
-        // Jalur suara internal: akhiri encoder video dan suara, lalu tutup file
-        val ve = videoEnc; videoEnc = null
         val ir = internalRec; internalRec = null
-        val sk = sink; sink = null
-        try { ve?.stop() } catch (e: Exception) { Log.w(TAG, "stop encoder video gagal", e) }
-        try { ir?.stop() } catch (e: Exception) { Log.w(TAG, "stop suara internal gagal", e) }
-        if (sk != null) {
-            val sinkOk = try { sk.stop() } catch (_: Exception) { false }
-            ok = ok && sinkOk
-        }
+        val audioOk = try { ir?.stop() ?: false } catch (_: Exception) { false }
         try { projection?.stop() } catch (_: Exception) {}
         projection = null
-        try { pfd?.close() } catch (_: Exception) {}
+        val tv = tmpVideo; val ta = tmpAudio
+        tmpVideo = null; tmpAudio = null
+        val outPfd = pfd
         pfd = null
 
-        val src = tmpOut; tmpOut = null
-        if (src != null) {
-            // Salin file sementara ke galeri (mode tulis biasa, bertahap) sambil menampilkan persen
-            val uri = videoUri
+        if (tv != null && outPfd != null) {
+            // Gabungkan video + suara internal di thread terpisah, lalu selesaikan
             val finalOk = ok
             Thread {
-                var saved = false
-                if (finalOk && uri != null && src.exists() && src.length() > 0) {
-                    saved = try {
-                        val total = src.length()
-                        var done = 0L
-                        var last = -1
-                        contentResolver.openOutputStream(uri, "w")?.use { os ->
-                            java.io.FileInputStream(src).use { ins ->
-                                val b = ByteArray(1 shl 20)
-                                while (true) {
-                                    val n = ins.read(b)
-                                    if (n < 0) break
-                                    os.write(b, 0, n)
-                                    done += n
-                                    val pct = (done * 100 / total).toInt().coerceIn(0, 99)
-                                    if (pct != last) { last = pct; setSaving(pct) }
-                                }
-                                os.flush()
-                            }
-                        } != null
-                    } catch (e: Exception) { Log.e(TAG, "Menyalin ke galeri gagal", e); false }
+                var merged = false
+                if (finalOk) {
+                    merged = AvMuxer.mux(tv, if (audioOk) ta else null, outPfd.fileDescriptor)
                 }
-                src.delete()
-                mainHandler.post { setSaving(100); finishSaving(saved); setSaving(-1); stopForegroundCompat(); stopSelf() }
+                try { outPfd.close() } catch (_: Exception) {}
+                tv.delete(); ta?.delete()
+                mainHandler.post { finishSaving(merged); stopForegroundCompat(); stopSelf() }
             }.start()
             return
         }
-
-        setSaving(100)
+        try { outPfd?.close() } catch (_: Exception) {}
         finishSaving(ok)
-        setSaving(-1)
 
         stopForegroundCompat()
         stopSelf()
-    }
-
-    private fun setSaving(p: Int) {
-        savingPercent = p
-        if (p < 0) return
-        try {
-            val n = NotificationCompat.Builder(this, CHANNEL_ID)
-                .setContentTitle("Menyimpan video… $p%")
-                .setContentText("Jangan tutup aplikasi sampai selesai")
-                .setSmallIcon(android.R.drawable.stat_sys_upload)
-                .setProgress(100, p, false)
-                .setOngoing(true)
-                .setOnlyAlertOnce(true)
-                .build()
-            getSystemService(NotificationManager::class.java).notify(NOTIF_ID, n)
-        } catch (_: Exception) {}
     }
 
     private fun finishSaving(ok: Boolean) {
