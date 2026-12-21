@@ -4,7 +4,6 @@ import android.media.MediaCodec
 import android.media.MediaFormat
 import android.media.MediaMuxer
 import android.util.Log
-import java.io.FileDescriptor
 import java.nio.ByteBuffer
 
 /**
@@ -12,10 +11,10 @@ import java.nio.ByteBuffer
  * Penulisan berjalan bertahap selama merekam (seperti MediaRecorder), bukan sekaligus di akhir.
  * Muxer dimulai setelah semua jalur (expectedTracks) terdaftar; sampel yang datang lebih dulu ditahan.
  */
-class MuxSink(fd: FileDescriptor, private val expectedTracks: Int) {
+class MuxSink(path: String, private val expectedTracks: Int) {
     private class Pending(val track: Int, val data: ByteArray, val info: MediaCodec.BufferInfo)
 
-    private val muxer = MediaMuxer(fd, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+    private val muxer = MediaMuxer(path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
     private var added = 0
     private var started = false
     private var released = false

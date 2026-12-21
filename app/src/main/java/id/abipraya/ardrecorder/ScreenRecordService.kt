@@ -156,6 +156,7 @@ class ScreenRecordService : Service() {
     private var internalRec: InternalAudioRecorder? = null
     private var sink: MuxSink? = null
     private var videoEnc: ScreenVideoEncoder? = null
+    private var tmpOut: java.io.File? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -304,11 +305,13 @@ class ScreenRecordService : Service() {
             // Video dan suara di-encode langsung dan ditulis bertahap ke satu file (tanpa gabung di akhir).
             var inputSurface: android.view.Surface? = null
             if (audioAllowed && source != SRC_MIC && Build.VERSION.SDK_INT >= 29) {
-                pfd = contentResolver.openFileDescriptor(videoUri!!, "rw")
                 try {
                     val mixMic = source == SRC_BOTH
                     val t0 = System.nanoTime()
-                    val sk = MuxSink(pfd!!.fileDescriptor, 2)
+                    // Direkam ke file sementara di penyimpanan aplikasi, disalin ke galeri setelah selesai
+                    val to = java.io.File(cacheDir, "ard_rec_tmp.mp4").also { it.delete() }
+                    tmpOut = to
+                    val sk = MuxSink(to.absolutePath, 2)
                     sink = sk
                     val ir = InternalAudioRecorder(projection!!, mixMic, sk, t0)
                     val ve = ScreenVideoEncoder(w, h, bitrate, sk, t0)
@@ -329,9 +332,7 @@ class ScreenRecordService : Service() {
                     Log.w(TAG, "Suara internal gagal", e)
                     try { sink?.abort() } catch (_: Exception) {}
                     sink = null; internalRec = null; videoEnc = null; inputSurface = null
-                    // mulai ulang file kosong untuk cadangan
-                    try { pfd?.close() } catch (_: Exception) {}
-                    pfd = null
+                    tmpOut?.delete(); tmpOut = null
                     withAudio = source != SRC_INTERNAL   // cadangan: mikrofon
                     mainHandler.post {
                         Toast.makeText(this,
@@ -428,10 +429,42 @@ class ScreenRecordService : Service() {
         }
         try { projection?.stop() } catch (_: Exception) {}
         projection = null
-        try {
-            pfd?.close()
-        } catch (_: Exception) {}
+        try { pfd?.close() } catch (_: Exception) {}
         pfd = null
+
+        val src = tmpOut; tmpOut = null
+        if (src != null) {
+            // Salin file sementara ke galeri (mode tulis biasa, bertahap) sambil menampilkan persen
+            val uri = videoUri
+            val finalOk = ok
+            Thread {
+                var saved = false
+                if (finalOk && uri != null && src.exists() && src.length() > 0) {
+                    saved = try {
+                        val total = src.length()
+                        var done = 0L
+                        var last = -1
+                        contentResolver.openOutputStream(uri, "w")?.use { os ->
+                            java.io.FileInputStream(src).use { ins ->
+                                val b = ByteArray(1 shl 20)
+                                while (true) {
+                                    val n = ins.read(b)
+                                    if (n < 0) break
+                                    os.write(b, 0, n)
+                                    done += n
+                                    val pct = (done * 100 / total).toInt().coerceIn(0, 99)
+                                    if (pct != last) { last = pct; setSaving(pct) }
+                                }
+                                os.flush()
+                            }
+                        } != null
+                    } catch (e: Exception) { Log.e(TAG, "Menyalin ke galeri gagal", e); false }
+                }
+                src.delete()
+                mainHandler.post { setSaving(100); finishSaving(saved); setSaving(-1); stopForegroundCompat(); stopSelf() }
+            }.start()
+            return
+        }
 
         setSaving(100)
         finishSaving(ok)
