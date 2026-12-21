@@ -13,6 +13,9 @@ import java.nio.ByteBuffer
 object AvMuxer {
     private const val TAG = "AvMuxer"
 
+    /** Alasan kegagalan terakhir (null bila berhasil), untuk ditampilkan ke pengguna. */
+    @Volatile var lastError: String? = null
+
     private fun firstTrack(ex: MediaExtractor, prefix: String): Int {
         for (i in 0 until ex.trackCount) {
             if (ex.getTrackFormat(i).getString(MediaFormat.KEY_MIME).orEmpty().startsWith(prefix)) return i
@@ -22,6 +25,7 @@ object AvMuxer {
 
     /** @param audio boleh null/tidak ada: hasil = video saja. */
     fun mux(video: File, audio: File?, out: FileDescriptor, onPercent: ((Int) -> Unit)? = null): Boolean {
+        lastError = null
         val vEx = MediaExtractor()
         var aEx: MediaExtractor? = null
         var muxer: MediaMuxer? = null
@@ -71,9 +75,13 @@ object AvMuxer {
             return true
         } catch (e: Exception) {
             Log.e(TAG, "Gagal menggabung audio dan video", e)
+            lastError = e.javaClass.simpleName + ": " + (e.message ?: "")
             return false
         } finally {
-            try { if (started) muxer?.stop() } catch (_: Exception) {}
+            try { if (started) muxer?.stop() } catch (e: Exception) {
+                Log.e(TAG, "stop muxer gagal", e)
+                if (lastError == null) lastError = "Penutupan file gagal: " + (e.message ?: "")
+            }
             try { muxer?.release() } catch (_: Exception) {}
             try { vEx.release() } catch (_: Exception) {}
             try { aEx?.release() } catch (_: Exception) {}

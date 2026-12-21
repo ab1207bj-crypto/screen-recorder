@@ -448,6 +448,13 @@ class ScreenRecordService : Service() {
                 var merged = false
                 if (finalOk) {
                     merged = AvMuxer.mux(tv, if (audioOk) ta else null, outPfd.fileDescriptor) { savingPercent = it }
+                    if (AvMuxer.lastError != null) merged = false
+                    if (!merged) {
+                        val free = try { android.os.StatFs(cacheDir.path).availableBytes / 1_048_576 } catch (_: Exception) { -1L }
+                        val msg = "Gagal menyimpan video: ${AvMuxer.lastError ?: "tidak diketahui"} (sisa ruang ${free} MB)"
+                        Log.e(TAG, msg)
+                        mainHandler.post { Toast.makeText(this, msg, Toast.LENGTH_LONG).show() }
+                    }
                 }
                 try { outPfd.close() } catch (_: Exception) {}
                 tv.delete(); ta?.delete()
